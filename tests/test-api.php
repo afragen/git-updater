@@ -1270,6 +1270,19 @@ class Test_API_Local_Info extends WP_UnitTestCase {
 		$this->assertSame( '', $this->type->added );
 		$this->assertTrue( $this->type->is_private );
 	}
+
+	public function test_add_meta_repo_object_sets_null_when_private_key_missing(): void {
+		$this->type->repo_meta = [
+			'last_updated' => '2024-06-15T12:00:00Z',
+		];
+
+		$rm = new ReflectionMethod( $this->api, 'add_meta_repo_object' );
+		PHP_VERSION_ID < 80100 && $rm->setAccessible( true );
+		$rm->invoke( $this->api );
+
+		$this->assertSame( '', $this->type->added );
+		$this->assertNull( $this->type->is_private );
+	}
 }
 
 class Test_API_Hooks extends WP_UnitTestCase {

@@ -126,7 +126,8 @@ class Lite_Clients {
 	 * Record (or refresh) a pending grant for an unknown client key.
 	 *
 	 * Bounded by PENDING_CAP and held in a short-lived transient so random-key
-	 * spam cannot bloat the options table.
+	 * spam cannot bloat the options table. New entries are ignored once the cap
+	 * is reached; existing entries are never evicted by unauthenticated callers.
 	 *
 	 * @param string $slug  Package slug.
 	 * @param string $hash  SHA-256 hash of the presented key.
@@ -150,13 +151,9 @@ class Lite_Clients {
 		}
 
 		if ( count( $pending ) >= self::PENDING_CAP ) {
-			uasort(
-				$pending,
-				static function ( $a, $b ) {
-					return ( $a['seen'] ?? 0 ) <=> ( $b['seen'] ?? 0 );
-				}
-			);
-			array_shift( $pending );
+			// Never evict an existing request in favour of a new unauthenticated
+			// one. An admin can reject junk entries, and the transient expires.
+			return;
 		}
 
 		$pending[ $hash ] = [
@@ -188,7 +185,11 @@ class Lite_Clients {
 		$slug   = isset( $_POST['gu_lite_slug'] ) ? sanitize_title_with_dashes( wp_unslash( $_POST['gu_lite_slug'] ) ) : '';
 		$hash   = isset( $_POST['gu_lite_hash'] ) ? sanitize_key( wp_unslash( $_POST['gu_lite_hash'] ) ) : '';
 
-		if ( '' === $slug || '' === $hash || ! in_array( $action, [ 'approve', 'reject', 'revoke' ], true ) ) {
+		if ( '' === $slug || ! in_array( $action, [ 'approve', 'reject', 'revoke', 'reject_all' ], true ) ) {
+			return;
+		}
+
+		if ( 'reject_all' !== $action && '' === $hash ) {
 			return;
 		}
 
@@ -203,15 +204,20 @@ class Lite_Clients {
 	}
 
 	/**
-	 * Apply an approve/reject/revoke action to the grant stores.
+	 * Apply an approve/reject/revoke/reject_all action to the grant stores.
 	 *
-	 * @param string $action approve|reject|revoke.
+	 * @param string $action approve|reject|revoke|reject_all.
 	 * @param string $slug   Package slug.
-	 * @param string $hash   SHA-256 hash of the client key.
+	 * @param string $hash   SHA-256 hash of the client key (empty for reject_all).
 	 *
 	 * @return void
 	 */
 	private function apply_action( $action, $slug, $hash ) {
+		if ( 'reject_all' === $action ) {
+			delete_site_transient( self::PENDING_PREFIX . md5( $slug ) );
+			return;
+		}
+
 		$transient = self::PENDING_PREFIX . md5( $slug );
 		$pending   = get_site_transient( $transient );
 		$pending   = is_array( $pending ) ? $pending : [];
@@ -286,6 +292,7 @@ class Lite_Clients {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Lite Clients', 'git-updater' ); ?></h1>
 			<p><?php esc_html_e( 'Each git-updater-lite site generates its own key when it first requests a private package, and appears below as a pending client. Approve a client once to let it receive the private packages it requests; revoke to withdraw access. Only a hash of each key is stored.', 'git-updater' ); ?></p>
+			<p><?php esc_html_e( 'Labels are self-reported. Before approving, verify the full key fingerprint against the one shown on the client site (Dashboard → Updates).', 'git-updater' ); ?></p>
 			<?php $this->render_clients_table( $action ); ?>
 		</div>
 		<?php
@@ -320,7 +327,30 @@ class Lite_Clients {
 
 			$this->render_rows( $slug, 'approved', $approved, $action );
 			$this->render_rows( $slug, 'pending', $pending, $action );
+
+			if ( ! empty( $pending ) ) {
+				$this->render_reject_all( $slug, $action );
+			}
 		}
+	}
+
+	/**
+	 * Render the "Reject all pending" action for a slug.
+	 *
+	 * Clears a pending list that has been filled by unauthenticated requests.
+	 * Genuine clients re-register on their next request.
+	 *
+	 * @param string $slug   Package slug.
+	 * @param string $action Form action URL.
+	 * @return void
+	 */
+	private function render_reject_all( $slug, $action ) {
+		printf( '<form method="post" action="%s" style="margin-top:6px;">', esc_url( $action ) );
+		settings_fields( 'git_updater_lite_clients' );
+		echo '<input type="hidden" name="gu_lite_action" value="reject_all" />';
+		printf( '<input type="hidden" name="gu_lite_slug" value="%s" />', esc_attr( $slug ) );
+		printf( '<button class="button">%s</button>', esc_html__( 'Reject all pending', 'git-updater' ) );
+		echo '</form>';
 	}
 
 	/**
@@ -346,7 +376,7 @@ class Lite_Clients {
 
 		echo '<table class="widefat striped"><thead><tr>';
 		echo '<th>' . esc_html__( 'Client', 'git-updater' ) . '</th>';
-		echo '<th>' . esc_html__( 'Key', 'git-updater' ) . '</th>';
+		echo '<th>' . esc_html__( 'Key fingerprint (SHA-256)', 'git-updater' ) . '</th>';
 		echo '<th>' . esc_html__( 'Seen', 'git-updater' ) . '</th>';
 		echo '<th>' . esc_html__( 'Action', 'git-updater' ) . '</th>';
 		echo '</tr></thead><tbody>';
@@ -359,7 +389,7 @@ class Lite_Clients {
 
 			echo '<tr>';
 			echo '<td>' . esc_html( $label ) . '</td>';
-			echo '<td><code>' . esc_html( substr( (string) $hash, 0, 12 ) ) . '</code></td>';
+			echo '<td><code style="word-break:break-all;">' . esc_html( (string) $hash ) . '</code></td>';
 			echo '<td>' . esc_html( $seen ? wp_date( 'Y-m-d H:i', $seen ) : '—' ) . '</td>';
 			echo '<td>';
 			// Approve/Revoke form.
@@ -421,12 +451,13 @@ class Lite_Clients {
 		$gu_themes  = \Fragen\Singleton::get_instance( 'Fragen\Git_Updater\Theme', $this )->get_theme_configs();
 		$gu_repos   = array_merge( $gu_plugins, $gu_themes );
 
-		// slug => is_private, for repos we know about. A slug absent from this map
-		// has unknown privacy and is treated as private (kept), never dropped.
+		// slug => is_private, for repos we know about. A slug absent from this
+		// map, or whose repo object has no is_private value, has unknown privacy
+		// and is treated as private (kept), never dropped.
 		$private_map = [];
 		foreach ( $gu_repos as $repo ) {
 			if ( ! empty( $repo->slug ) ) {
-				$private_map[ $repo->slug ] = ! empty( $repo->is_private );
+				$private_map[ $repo->slug ] = isset( $repo->is_private ) ? (bool) $repo->is_private : true;
 			}
 		}
 

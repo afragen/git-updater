@@ -32,7 +32,10 @@ class REST_API_Testable_Download extends REST_API {
 			throw $this->mock_exception;
 		}
 		if ( null !== $this->mock_metadata ) {
-			return $this->mock_metadata;
+			if ( is_wp_error( $this->mock_metadata ) ) {
+				return $this->mock_metadata;
+			}
+			return array_merge( [ 'is_private' => false ], $this->mock_metadata );
 		}
 		return parent::build_download_metadata( $slug );
 	}
@@ -204,6 +207,18 @@ class Test_REST_Download_Proxy extends GU_Test_Case {
 
 		$this->assertWPError( $result );
 		$this->assertSame( 'gu_repo_not_found', $result->get_error_code() );
+	}
+
+	public function test_proxy_returns_403_when_privacy_unknown(): void {
+		$this->rest->mock_metadata = [ 'download_link' => 'https://example.com/package.zip', 'is_private' => null ];
+
+		$expires   = time() + 300;
+		$signature = $this->generate_signature( self::SLUG, $expires );
+		$result    = $this->rest->proxy_download( $this->make_download_request( self::SLUG, $expires, $signature ) );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'gu_private_package', $result->get_error_code() );
+		$this->assertSame( 403, $result->get_error_data()['status'] );
 	}
 
 	public function test_proxy_returns_404_when_no_download_link(): void {
@@ -510,6 +525,41 @@ class Test_REST_Download_Proxy extends GU_Test_Case {
 		$response = $this->rest->get_download_token( $this->make_token_request() );
 
 		$this->assertNotWPError( $response );
+	}
+
+	public function test_get_download_token_returns_403_when_privacy_unknown(): void {
+		$this->rest->mock_metadata = [ 'download_link' => 'https://example.com/package.zip', 'is_private' => null ];
+
+		$response = $this->rest->get_download_token( $this->make_token_request() );
+
+		$this->assertWPError( $response );
+		$this->assertSame( 'gu_unauthorized_domain', $response->get_error_code() );
+		$this->assertSame( 403, $response->get_error_data()['status'] );
+	}
+
+	public function test_get_download_token_returns_403_when_privacy_unknown_with_api_key(): void {
+		$this->rest->mock_metadata = [ 'download_link' => 'https://example.com/package.zip', 'is_private' => null ];
+
+		$response = $this->rest->get_download_token( $this->make_token_request( self::API_KEY ) );
+
+		$this->assertWPError( $response );
+		$this->assertSame( 'gu_unauthorized_domain', $response->get_error_code() );
+		$this->assertSame( 403, $response->get_error_data()['status'] );
+	}
+
+	public function test_get_download_token_records_pending_when_privacy_unknown(): void {
+		$this->rest->mock_metadata = [ 'download_link' => 'https://example.com/package.zip', 'is_private' => null ];
+		delete_site_transient( 'git_updater_lite_pending_' . md5( self::SLUG ) );
+
+		$request = $this->make_token_request();
+		$request->set_header( 'X-GU-Lite-Key', 'unknown-privacy-key' );
+		$response = $this->rest->get_download_token( $request );
+		$pending  = (array) get_site_transient( 'git_updater_lite_pending_' . md5( self::SLUG ) );
+
+		delete_site_transient( 'git_updater_lite_pending_' . md5( self::SLUG ) );
+
+		$this->assertWPError( $response );
+		$this->assertArrayHasKey( hash( 'sha256', 'unknown-privacy-key' ), $pending );
 	}
 
 	public function test_get_download_token_gate_cannot_be_disabled_by_filter(): void {

@@ -613,9 +613,12 @@ class API {
 	 * @return void
 	 */
 	protected function add_meta_repo_object() {
-		$this->type->last_updated = $this->type->repo_meta['last_updated'];
-		$this->type->added        = $this->type->repo_meta['added'] ?? '';
-		$this->type->is_private   = $this->type->repo_meta['private'] ?? false;
+		$repo_meta                = (array) $this->type->repo_meta;
+		$this->type->last_updated = $repo_meta['last_updated'];
+		$this->type->added        = $repo_meta['added'] ?? '';
+		// Preserve "unknown" when the host parser omits the private flag; the
+		// REST gate fails closed on null rather than treating it as public.
+		$this->type->is_private = isset( $repo_meta['private'] ) ? (bool) $repo_meta['private'] : null;
 	}
 
 	/**

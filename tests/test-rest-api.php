@@ -1298,6 +1298,7 @@ class Test_REST_API_Get_Methods extends WP_UnitTestCase {
 
 			$this->assertSame( 200, $response->get_status(), "Expected 200 for {$route}" );
 			$this->assertArrayNotHasKey( 'error', (array) $response->get_data() );
+			$this->assertFalse( $response->get_data()['privacy_unknown'] );
 		}
 
 		remove_filter( 'pre_http_request', [ $this, 'mock_private_meta' ], 20 );
@@ -1311,8 +1312,14 @@ class Test_REST_API_Get_Methods extends WP_UnitTestCase {
 		$request = new WP_REST_Request( 'GET', '/git-updater/v1/plugins-api' );
 		$request->set_param( 'slug', self::SLUG );
 		$response = $this->server->dispatch( $request );
+		$data     = (array) $response->get_data();
+
+		if ( isset( $data['error'] ) ) {
+			$this->markTestSkipped( 'Fixture metadata unavailable: ' . $data['error'] );
+		}
 
 		$this->assertSame( 200, $response->get_status() );
+		$this->assertFalse( $data['privacy_unknown'] );
 	}
 
 	public function test_get_api_data_returns_error_for_hard_blocked_repo(): void {
@@ -2428,6 +2435,20 @@ class Test_REST_API_Download_Proxy extends WP_UnitTestCase {
 		return $preempt;
 	}
 
+	/**
+	 * Fail only the fixture repo's meta endpoint, leaving the other API calls
+	 * working. The GitHub parser always emits `private`, so unknown privacy is
+	 * simulated by a failed meta fetch (which leaves no usable meta cache).
+	 */
+	public function mock_http_meta_failure( mixed $preempt, mixed $args, string $url ): mixed {
+		$path = (string) parse_url( $url, PHP_URL_PATH );
+		if ( '/repos/afragen/test-gu-plugin' === $path ) {
+			return new WP_Error( 'http_request_failed', 'Simulated meta failure' );
+		}
+
+		return $this->mock_http_build( $preempt, $args, $url );
+	}
+
 	// -------------------------------------------------------------------------
 	// Helper
 	// -------------------------------------------------------------------------
@@ -2675,6 +2696,279 @@ class Test_REST_API_Download_Proxy extends WP_UnitTestCase {
 		}
 
 		$this->assertSame( 'https://example.com/cached-redirect.zip', $data['download_link'] ?? '' );
+	}
+
+	// -------------------------------------------------------------------------
+	// get_api_data() — unknown privacy fails closed
+	// -------------------------------------------------------------------------
+
+	public function test_get_api_data_fails_closed_when_privacy_unknown_and_proxy_needed(): void {
+		$this->skip_if_fixture_absent();
+
+		update_site_option(
+			'git_updater_additions',
+			[
+				[
+					'ID'              => '1',
+					'type'            => 'github_plugin',
+					'slug'            => self::SLUG . '/' . self::SLUG . '.php',
+					'uri'             => 'https://github.com/afragen/' . self::SLUG,
+					'uses_lite'       => true,
+					'private_package' => false,
+				],
+			]
+		);
+
+		Singleton::reset();
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->delete_repo( self::SLUG );
+		add_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10, 3 );
+
+		$GLOBALS['wp_rest_server'] = null;
+		$server                    = rest_get_server();
+
+		foreach ( [ 'plugins-api', 'themes-api', 'update-api' ] as $route ) {
+			$request = new WP_REST_Request( 'GET', '/git-updater/v1/' . $route );
+			$request->set_param( 'slug', self::SLUG );
+			$response = $server->dispatch( $request );
+			$this->assertSame( 403, $response->get_status(), "Expected 403 for {$route}" );
+			$this->assertSame( 'gu_private_package', $response->get_data()['code'] );
+		}
+
+		remove_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10 );
+		$table->delete_repo( self::SLUG );
+		delete_site_option( 'git_updater_additions' );
+		$GLOBALS['wp_rest_server'] = null;
+		Singleton::reset();
+	}
+
+	public function test_get_api_data_unknown_privacy_with_api_key_does_not_mint_proxy_url(): void {
+		$this->skip_if_fixture_absent();
+
+		update_site_option(
+			'git_updater_additions',
+			[
+				[
+					'ID'              => '1',
+					'type'            => 'github_plugin',
+					'slug'            => self::SLUG . '/' . self::SLUG . '.php',
+					'uri'             => 'https://github.com/afragen/' . self::SLUG,
+					'uses_lite'       => true,
+					'private_package' => false,
+				],
+			]
+		);
+		update_site_option( 'git_updater_api_key', self::API_KEY );
+
+		Singleton::reset();
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->delete_repo( self::SLUG );
+		add_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10, 3 );
+
+		$GLOBALS['wp_rest_server'] = null;
+		$server                    = rest_get_server();
+
+		$request = new WP_REST_Request( 'GET', '/git-updater/v1/update-api' );
+		$request->set_param( 'slug', self::SLUG );
+		$request->set_param( 'key', self::API_KEY );
+		$response = $server->dispatch( $request );
+		$data     = (array) $response->get_data();
+
+		remove_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10 );
+		$table->delete_repo( self::SLUG );
+		delete_site_option( 'git_updater_additions' );
+		delete_site_option( 'git_updater_api_key' );
+		$GLOBALS['wp_rest_server'] = null;
+		Singleton::reset();
+
+		if ( isset( $data['error'] ) ) {
+			$this->markTestSkipped( 'Fixture metadata unavailable: ' . $data['error'] );
+		}
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertTrue( $data['is_private'] );
+		$this->assertTrue( $data['privacy_unknown'] );
+		$this->assertStringNotContainsString( '/download-token/', (string) ( $data['download_link'] ?? '' ) );
+		$this->assertStringNotContainsString( 'rest_route=%2Fgit-updater%2Fv1%2Fdownload-token%2F', (string) ( $data['download_link'] ?? '' ) );
+		$this->assertStringNotContainsString( 'signature=', (string) ( $data['download_link'] ?? '' ) );
+	}
+
+	public function test_get_api_data_unknown_privacy_with_approved_client_key_does_not_mint_proxy_url(): void {
+		$this->skip_if_fixture_absent();
+
+		update_site_option(
+			'git_updater_additions',
+			[
+				[
+					'ID'              => '1',
+					'type'            => 'github_plugin',
+					'slug'            => self::SLUG . '/' . self::SLUG . '.php',
+					'uri'             => 'https://github.com/afragen/' . self::SLUG,
+					'uses_lite'       => true,
+					'private_package' => false,
+				],
+			]
+		);
+
+		Singleton::reset();
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->delete_repo( self::SLUG );
+		add_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10, 3 );
+		add_filter( 'git_updater_lite_client_key', fn() => 'approved-client-key' );
+
+		$GLOBALS['wp_rest_server'] = null;
+		$server                    = rest_get_server();
+
+		$request = new WP_REST_Request( 'GET', '/git-updater/v1/update-api' );
+		$request->set_param( 'slug', self::SLUG );
+		$request->set_header( 'X-GU-Lite-Key', 'approved-client-key' );
+		$response = $server->dispatch( $request );
+		$data     = (array) $response->get_data();
+
+		remove_all_filters( 'git_updater_lite_client_key' );
+		remove_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10 );
+		$table->delete_repo( self::SLUG );
+		delete_site_option( 'git_updater_additions' );
+		$GLOBALS['wp_rest_server'] = null;
+		Singleton::reset();
+
+		if ( isset( $data['error'] ) ) {
+			$this->markTestSkipped( 'Fixture metadata unavailable: ' . $data['error'] );
+		}
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertTrue( $data['is_private'] );
+		$this->assertTrue( $data['privacy_unknown'] );
+		$this->assertStringNotContainsString( '/download-token/', (string) ( $data['download_link'] ?? '' ) );
+		$this->assertStringNotContainsString( 'signature=', (string) ( $data['download_link'] ?? '' ) );
+	}
+
+	public function test_get_api_data_unknown_privacy_without_proxy_need_stays_open(): void {
+		$this->skip_if_fixture_absent();
+
+		$options = get_site_option( 'git_updater', [] );
+		unset( $options[ self::SLUG ] );
+		update_site_option( 'git_updater', $options );
+		delete_site_option( 'git_updater_additions' );
+
+		Singleton::reset();
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->delete_repo( self::SLUG );
+		add_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10, 3 );
+
+		$GLOBALS['wp_rest_server'] = null;
+		$server                    = rest_get_server();
+
+		$request = new WP_REST_Request( 'GET', '/git-updater/v1/plugins-api' );
+		$request->set_param( 'slug', self::SLUG );
+		$response = $server->dispatch( $request );
+		$data     = (array) $response->get_data();
+
+		remove_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10 );
+		$table->delete_repo( self::SLUG );
+		$GLOBALS['wp_rest_server'] = null;
+		Singleton::reset();
+
+		if ( isset( $data['error'] ) ) {
+			$this->markTestSkipped( 'Fixture metadata unavailable: ' . $data['error'] );
+		}
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertArrayHasKey( 'is_private', $data );
+		$this->assertNull( $data['is_private'] );
+		$this->assertTrue( $data['privacy_unknown'] );
+	}
+
+	public function test_get_api_data_does_not_expose_presigned_redirect_when_privacy_unknown(): void {
+		$this->skip_if_fixture_absent();
+
+		$options = get_site_option( 'git_updater', [] );
+		unset( $options[ self::SLUG ] );
+		update_site_option( 'git_updater', $options );
+
+		Singleton::reset();
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->delete_repo( self::SLUG );
+		$table->add_entry( self::SLUG, 'release_asset', 'https://api.github.com/repos/afragen/test-gu-plugin/releases/assets/1234', strtotime( '+12 hours' ) );
+		$table->add_entry( self::SLUG, 'release_asset_redirect', 'https://example.com/presigned.zip', strtotime( '+12 hours' ) );
+		$table->delete_entry( self::SLUG, 'release_asset_download' );
+
+		add_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10, 3 );
+
+		$GLOBALS['wp_rest_server'] = null;
+		$server                    = rest_get_server();
+
+		$request = new WP_REST_Request( 'GET', '/git-updater/v1/update-api' );
+		$request->set_param( 'slug', self::SLUG );
+		$response = $server->dispatch( $request );
+		$data     = (array) $response->get_data();
+
+		unset( $_REQUEST['override'] );
+		remove_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10 );
+		$table->delete_repo( self::SLUG );
+		$GLOBALS['wp_rest_server'] = null;
+		Singleton::reset();
+
+		if ( isset( $data['error'] ) ) {
+			$this->markTestSkipped( 'Fixture metadata unavailable: ' . $data['error'] );
+		}
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertStringNotContainsString( 'presigned.zip', (string) ( $data['download_link'] ?? '' ) );
+	}
+
+	public function test_build_download_metadata_returns_null_privacy_when_meta_failure(): void {
+		$this->skip_if_fixture_absent();
+
+		Singleton::reset();
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->delete_repo( self::SLUG );
+		add_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10, 3 );
+
+		$method = new ReflectionMethod( REST_API::class, 'build_download_metadata' );
+		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
+
+		new Base();
+		$result = $method->invoke( $this->rest, self::SLUG );
+
+		remove_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10 );
+		$table->delete_repo( self::SLUG );
+		Singleton::reset();
+
+		if ( is_wp_error( $result ) ) {
+			$this->markTestSkipped( 'Fixture metadata unavailable: ' . $result->get_error_message() );
+		}
+
+		$this->assertIsArray( $result );
+		$this->assertArrayHasKey( 'is_private', $result );
+		$this->assertNull( $result['is_private'] );
+	}
+
+	public function test_get_download_token_returns_403_when_privacy_unknown_from_meta_failure(): void {
+		$this->skip_if_fixture_absent();
+
+		Singleton::reset();
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->delete_repo( self::SLUG );
+		add_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10, 3 );
+
+		new Base();
+		$rest    = new REST_API();
+		$request = new WP_REST_Request( 'GET', '/git-updater/v1/download-token/' . self::SLUG );
+		$request->set_param( 'slug', self::SLUG );
+		$response = $rest->get_download_token( $request );
+
+		remove_filter( 'pre_http_request', [ $this, 'mock_http_meta_failure' ], 10 );
+		$table->delete_repo( self::SLUG );
+		Singleton::reset();
+
+		if ( is_wp_error( $response ) && 'gu_api_error' === $response->get_error_code() ) {
+			$this->markTestSkipped( 'Fixture metadata unavailable: ' . $response->get_error_message() );
+		}
+
+		$this->assertWPError( $response );
+		$this->assertSame( 'gu_unauthorized_domain', $response->get_error_code() );
+		$this->assertSame( 403, $response->get_error_data()['status'] );
 	}
 
 	// -------------------------------------------------------------------------

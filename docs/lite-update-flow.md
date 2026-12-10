@@ -33,7 +33,9 @@ caller to present an **approved client key**.
 A package is treated as private based on what the git host reports about the repository — this
 is detected for every supported host (GitHub, GitLab, Gitea, Bitbucket, Bitbucket Server).
 The gate is therefore **not** a flag you switch on per package; it applies automatically to
-every private package.
+every private package. If the host does not report a privacy flag (for example, the meta request
+failed or a host add-on omits it), Git Updater fails closed: the package is treated as private
+for any slug that would use the signed proxy until the privacy flag can be fetched.
 
 ### How the key works
 Each `git-updater-lite` site generates its **own** key the first time it needs a private
@@ -48,7 +50,9 @@ package, stores it locally, and sends it as the `X-GU-Lite-Key` header. The serv
   packages never generates one.
 - **One key per client, one approval per client per package.** A package served to several
   sites shows several approvable clients, each identified by a display-only label (the site's
-  host and name) and a short key fingerprint. Revoking one client does not affect the others.
+  host and name) and the full SHA-256 key fingerprint. Verify the fingerprint against the
+  client's Dashboard → Updates screen before approving; the label is self-reported. Revoking
+  one client does not affect the others.
 
 > **Private packages need an approved client.** If a private package has no approved clients,
 > it is withheld from the API — including git-updater-lite clients. Approve each client on the
@@ -73,6 +77,9 @@ If you host private packages for your clients, use the **"Lite Clients"** tab in
 Updater settings.
 - **Private packages only**: The tab lists only private packages — a public package never needs a key and never appears here, while private packages you added on the Additions tab are retained.
 - **Approved vs. pending**: Approve a client once per package; revoke to withdraw access.
+- **Verify before approving**: The client label is self-reported. Compare the full SHA-256
+  fingerprint on the Lite Clients tab with the fingerprint shown on the client's
+  Dashboard → Updates screen.
 - **The "Uses Git Updater Lite" Checkbox**: In the **Additions** tab, you can flag a package
   for distribution to lite clients. It does not make a package private — privacy comes from the
   repository itself.
@@ -98,6 +105,11 @@ Updater settings.
   `is_private` on a successful response and generates the key proactively; 3.2.x generates it
   after the first 403. Earlier clients send no key on that route and are denied. Use the
   provisioned-key shim in `docs/private-package-rollout.md` for those clients.
+- **Unknown privacy is reported.** The `update-api`, `plugins-api`, and `themes-api` responses
+  include `privacy_unknown: true` when the host did not report a privacy flag. `is_private` is
+  the gate result (true for proxy-needing slugs), not a raw host fact.
+- **Pending-list recovery.** If unauthenticated requests fill the pending list, use **Reject all
+  pending** on the Lite Clients tab. Genuine clients re-register on their next request.
 - **The key reset on the Remote Management tab is POST-only** (nonce and capability were
   already required).
 

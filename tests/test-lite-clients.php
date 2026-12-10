@@ -208,12 +208,42 @@ class Test_Lite_Clients extends WP_UnitTestCase {
 		$pending = get_site_transient( 'git_updater_lite_pending_' . md5( $slug ) );
 		$this->assertCount( 1, $pending );
 
-		// Fill past the cap to exercise eviction.
+		// Fill past the cap. New entries must not evict existing ones.
 		for ( $i = 0; $i < 30; $i++ ) {
 			Lite_Clients::record_pending_client( $slug, hash( 'sha256', 'bulk-' . $i ), 'b.example.com' );
 		}
 		$pending = get_site_transient( 'git_updater_lite_pending_' . md5( $slug ) );
-		$this->assertLessThanOrEqual( 25, count( $pending ) );
+		$this->assertCount( 25, $pending );
+		$this->assertArrayHasKey( hash( 'sha256', 'k1' ), $pending );
+		$this->assertArrayHasKey( hash( 'sha256', 'bulk-23' ), $pending );
+		$this->assertArrayNotHasKey( hash( 'sha256', 'bulk-24' ), $pending );
+
+		delete_site_transient( 'git_updater_lite_pending_' . md5( $slug ) );
+	}
+
+	/**
+	 * Test record_pending_client refreshes an existing entry at the cap.
+	 */
+	public function test_record_pending_client_refreshes_existing_entry_at_cap(): void {
+		$slug = 'my-plugin';
+		delete_site_transient( 'git_updater_lite_pending_' . md5( $slug ) );
+
+		for ( $i = 0; $i < 25; $i++ ) {
+			Lite_Clients::record_pending_client( $slug, hash( 'sha256', 'key-' . $i ), 'label-' . $i );
+		}
+		$pending = get_site_transient( 'git_updater_lite_pending_' . md5( $slug ) );
+		$this->assertCount( 25, $pending );
+
+		$target                     = hash( 'sha256', 'key-0' );
+		$pending[ $target ]['seen'] = time() - 3600;
+		set_site_transient( 'git_updater_lite_pending_' . md5( $slug ), $pending, 604800 );
+
+		Lite_Clients::record_pending_client( $slug, $target, 'label-0' );
+		$pending = get_site_transient( 'git_updater_lite_pending_' . md5( $slug ) );
+
+		$this->assertCount( 25, $pending );
+		$this->assertArrayHasKey( $target, $pending );
+		$this->assertGreaterThan( time() - 3600, $pending[ $target ]['seen'] );
 
 		delete_site_transient( 'git_updater_lite_pending_' . md5( $slug ) );
 	}
@@ -350,6 +380,47 @@ class Test_Lite_Clients extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test save_settings ignores a non-reject_all action with no hash.
+	 */
+	public function test_save_settings_ignores_hashless_non_reject_all(): void {
+		$_POST['_wpnonce']    = wp_create_nonce( 'git_updater_lite_clients-options' );
+		$_POST['option_page'] = 'git_updater_lite_clients';
+		$_POST['gu_lite_action'] = 'approve';
+		$_POST['gu_lite_slug']   = 'my-plugin';
+
+		$this->lite_clients->save_settings( [ 'option_page' => 'git_updater_lite_clients' ] );
+
+		$this->assertEmpty( get_site_option( 'git_updater_lite_client_keys' ) );
+		unset( $_POST['_wpnonce'], $_POST['option_page'], $_POST['gu_lite_action'], $_POST['gu_lite_slug'] );
+	}
+
+	/**
+	 * Test save_settings reject_all clears the pending list without touching grants.
+	 */
+	public function test_save_settings_reject_all_clears_pending(): void {
+		$hash = $this->seed_pending( 'my-plugin', 'k', 'a.example.com' );
+		update_site_option(
+			'git_updater_lite_client_keys',
+			[ 'my-plugin' => [ $hash => [ 'status' => 'approved', 'label' => 'a.example.com' ] ] ]
+		);
+
+		$_POST['_wpnonce']    = wp_create_nonce( 'git_updater_lite_clients-options' );
+		$_POST['option_page'] = 'git_updater_lite_clients';
+		$_POST['gu_lite_action'] = 'reject_all';
+		$_POST['gu_lite_slug']   = 'my-plugin';
+
+		$this->lite_clients->save_settings( [ 'option_page' => 'git_updater_lite_clients' ] );
+
+		$pending = get_site_transient( 'git_updater_lite_pending_' . md5( 'my-plugin' ) );
+		$grants  = get_site_option( 'git_updater_lite_client_keys' );
+
+		unset( $_POST['_wpnonce'], $_POST['option_page'], $_POST['gu_lite_action'], $_POST['gu_lite_slug'] );
+
+		$this->assertFalse( $pending );
+		$this->assertSame( 'approved', $grants['my-plugin'][ $hash ]['status'] );
+	}
+
+	/**
 	 * Test get_flagged_slugs lists only private packages (retaining private
 	 * Additions entries), and never lists known-public packages.
 	 */
@@ -379,6 +450,14 @@ class Test_Lite_Clients extends WP_UnitTestCase {
 					'type'            => 'github_theme',
 					'slug'            => 'unknown-add',
 					'uri'             => 'https://github.com/test/unknown-add',
+					'uses_lite'       => true,
+					'private_package' => false,
+				],
+				[
+					'ID'              => '790',
+					'type'            => 'github_plugin',
+					'slug'            => 'unset-private/unset-private.php',
+					'uri'             => 'https://github.com/test/unset-private',
 					'uses_lite'       => true,
 					'private_package' => false,
 				],
@@ -414,6 +493,7 @@ class Test_Lite_Clients extends WP_UnitTestCase {
 				'private-add'      => $repo( 'private-add', true ),
 				'public-add'       => $repo( 'public-add', false ),
 				'public-grant'     => $repo( 'public-grant', false ),
+				'unset-private'    => $repo( 'unset-private', null ),
 			]
 		);
 
@@ -424,8 +504,10 @@ class Test_Lite_Clients extends WP_UnitTestCase {
 		// Private packages are listed, whether auto-detected or added via Additions.
 		$this->assertContains( 'private-with-uri', $flagged );
 		$this->assertContains( 'private-add', $flagged );
-		// Unknown privacy is retained (never dropped as if public).
+		// Unknown privacy is retained (never dropped as if public), whether the
+		// slug is absent from the repo map or its repo object has no is_private.
 		$this->assertContains( 'unknown-add', $flagged );
+		$this->assertContains( 'unset-private', $flagged );
 		// An existing grant stays revocable.
 		$this->assertContains( 'existing-slug', $flagged );
 		// Known-public packages never need a key.
@@ -483,6 +565,10 @@ class Test_Lite_Clients extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Lite Clients', $output );
 		$this->assertStringContainsString( '<form', $output );
 		$this->assertStringContainsString( 'a.example.com', $output );
+		$this->assertStringContainsString( $hash . '</code>', $output );
+		$this->assertStringContainsString( hash( 'sha256', 'pendingkey' ) . '</code>', $output );
+		$this->assertStringContainsString( 'Reject all pending', $output );
+		$this->assertStringContainsString( 'value="reject_all"', $output );
 
 		ob_start();
 		$this->lite_clients->add_admin_page( 'wrong-tab', 'edit.php' );

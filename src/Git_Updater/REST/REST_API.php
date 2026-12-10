@@ -636,7 +636,7 @@ class REST_API {
 			'type'              => $repo_data->type,
 			'url'               => $repo_data->uri,
 			'update_uri'        => $repo_data->update_uri ?? '',
-			'is_private'        => $repo_data->is_private,
+			'is_private'        => $repo_data->is_private ?? null,
 			'dot_org'           => $repo_data->dot_org,
 			'dev_channel'       => $channel,
 			'use_dev_channel'   => $channel && $use_channel,
@@ -673,26 +673,44 @@ class REST_API {
 		];
 		uksort( $repo_api_data['versions'], fn ( $a, $b ) => version_compare( $b, $a ) );
 
-		// Private repos are withheld from unauthenticated callers on every route,
-		// including `update-api`. Placed here because `is_private` only exists
-		// once $repo_api_data is built above; denying before the release-asset
-		// block also skips that remote call.
-		//
-		// A presented X-GU-Lite-Key is recorded as pending before the gate so a
-		// shimmed legacy client or a proactive Lite client can be approved even
-		// though its first request is denied. The `private_package` hard block
-		// above still applies to every caller and is not filterable.
-		if ( ! empty( $repo_api_data['is_private'] ) ) {
+		$is_private = $repo_api_data['is_private'];
+
+		// A slug needs the signed proxy when it is private, has a per-slug token,
+		// is on a host that always requires auth, or is distributed via Lite.
+		$needs_proxy = true === $is_private
+			|| ! empty( $this->get_class_vars( 'API\API', 'options' )[ $slug ] )
+			|| in_array( $repo_api_data['git'], [ 'gitlab', 'gitea' ], true )
+			|| $this->has_uses_lite( $slug, $additions );
+
+		/*
+		 * Private repos are withheld from unauthenticated callers on every route,
+		 * including `update-api`. Privacy is fail-closed: when the cached meta
+		 * does not positively report the repo as public, a slug that would use
+		 * the signed proxy is treated as private. A presented X-GU-Lite-Key is
+		 * recorded as pending before the gate so a shimmed legacy client or a
+		 * proactive Lite client can be approved even though its first request is
+		 * denied. The `private_package` hard block above still applies to every
+		 * caller and is not filterable.
+		 */
+		$gate_required = $this->requires_auth( $is_private, $needs_proxy );
+
+		if ( $gate_required ) {
 			$this->maybe_record_pending_client( $request, $slug );
 		}
 
-		if ( $this->requires_auth( (bool) $repo_api_data['is_private'] )
-			&& ! $this->request_is_authorized( $request, $slug ) ) {
+		if ( $gate_required && ! $this->request_is_authorized( $request, $slug ) ) {
 			return new WP_Error(
 				'gu_private_package',
 				'Specified repo is not shared.',
 				[ 'status' => 403 ]
 			);
+		}
+
+		// Report the tri-state to clients: `is_private` is the gate result,
+		// while `privacy_unknown` says the host meta did not provide a flag.
+		$repo_api_data['privacy_unknown'] = null === $is_private;
+		if ( null === $is_private && $needs_proxy ) {
+			$repo_api_data['is_private'] = true;
 		}
 
 		$repo_cache = $this->get_repo_cache( $slug, false, [ 'release_asset_download', 'release_asset' ] );
@@ -706,20 +724,18 @@ class REST_API {
 				$repo_api_data['download_link'] = $channel && $use_channel && ! empty( $versions )
 					? reset( $versions )
 					: $repo_cache['release_asset_download'];
-			} elseif ( isset( $repo_cache['release_asset'] ) && $repo_cache['release_asset'] ) {
+			} elseif ( isset( $repo_cache['release_asset'] ) && $repo_cache['release_asset'] && null !== $is_private ) {
+				// A pre-signed redirect is a bearer URL; never hand one out while
+				// the repo's privacy is unknown.
 				$_REQUEST['override']           = true;
 				$repo_api_data['download_link'] = $api->get_release_asset_redirect( $repo_cache['release_asset'], true );
 			}
 		}
 
-		// All endpoints: use signed proxy URL for repos that need auth,
-		// and never expose auth tokens to clients.
-		$needs_proxy = $repo_api_data['is_private']
-			|| ! empty( $this->get_class_vars( 'API\API', 'options' )[ $slug ] )
-			|| in_array( $repo_api_data['git'], [ 'gitlab', 'gitea' ], true )
-			|| $this->has_uses_lite( $slug, $additions );
-
-		if ( $needs_proxy && ! empty( $repo_api_data['download_link'] ) ) {
+		// All endpoints: use signed proxy URL for repos that need auth, and never
+		// expose auth tokens to clients. Never mint a signed URL while privacy is
+		// unknown: proxy_download() must not have to trust the HMAC alone.
+		if ( $needs_proxy && null !== $is_private && ! empty( $repo_api_data['download_link'] ) ) {
 			// Strictly isolate the token URL to the git-updater-lite update-api route.
 			if ( str_contains( $request->get_route(), 'update-api' ) ) {
 				$repo_api_data['download_link'] = rest_url( self::$namespace . '/download-token/' . rawurlencode( $slug ) );
@@ -864,15 +880,17 @@ class REST_API {
 	/**
 	 * Whether a repo requires an authorized caller to be served.
 	 *
-	 * Public/non-public is the only gate: a genuinely private repo is withheld
-	 * unless the caller presents the REST API key or a configured lite domain.
+	 * Known-private repos always require auth. Unknown privacy (meta missing or
+	 * the host parser omitted the flag) fails closed only where the signed proxy
+	 * would be used; a known-public repo stays open.
 	 *
-	 * @param bool $is_private Whether the remote repo is non-public.
+	 * @param bool|null $is_private  Whether the remote repo is non-public; null if unknown.
+	 * @param bool      $needs_proxy Whether the response would use the signed proxy.
 	 *
 	 * @return bool
 	 */
-	private function requires_auth( bool $is_private ): bool {
-		return $is_private;
+	private function requires_auth( ?bool $is_private, bool $needs_proxy = false ): bool {
+		return null === $is_private ? $needs_proxy : $is_private;
 	}
 
 	/**
@@ -1009,14 +1027,31 @@ class REST_API {
 			return $repo_api_data;
 		}
 
+		$is_private = $repo_api_data['is_private'] ?? null;
+
+		/*
+		 * Never mint a signed proxy URL while the repo's privacy is unknown:
+		 * proxy_download() would have to trust the HMAC alone. Record a presented
+		 * key first so a legitimate Lite client can still be approved.
+		 */
+		if ( null === $is_private ) {
+			$this->maybe_record_pending_client( $request, $slug );
+
+			return new WP_Error(
+				'gu_unauthorized_domain',
+				'Package privacy is unknown. Please try again later.',
+				[ 'status' => 403 ]
+			);
+		}
+
 		// Private repos are withheld unless the caller presents the REST API key
 		// or an approved lite client key for this slug. Record a presented key
 		// before the gate so it can be approved after the denial.
-		if ( ! empty( $repo_api_data['is_private'] ) ) {
+		if ( $is_private ) {
 			$this->maybe_record_pending_client( $request, $slug );
 		}
 
-		if ( $this->requires_auth( (bool) $repo_api_data['is_private'] )
+		if ( $this->requires_auth( $is_private )
 			&& ! $this->request_is_authorized( $request, $slug ) ) {
 			return new WP_Error(
 				'gu_unauthorized_domain',
@@ -1070,6 +1105,16 @@ class REST_API {
 					)
 				);
 				return $repo_api_data;
+			}
+
+			// Fail closed: a signed URL is not enough when the repo's privacy is
+			// unknown. Such URLs are no longer minted; this rejects stale links.
+			if ( ! isset( $repo_api_data['is_private'] ) ) {
+				return new WP_Error(
+					'gu_private_package',
+					'Specified repo is not shared.',
+					[ 'status' => 403 ]
+				);
 			}
 
 			$download_url = $repo_api_data['download_link'] ?? '';
@@ -1300,8 +1345,9 @@ class REST_API {
 		$result = [
 			'download_link' => $download_link,
 			// Surface privacy so callers with request context can gate on it
-			// without a second remote fetch.
-			'is_private'    => ! empty( $repo_data->is_private ),
+			// without a second remote fetch. Null means the host meta did not
+			// report a privacy flag.
+			'is_private'    => $repo_data->is_private ?? null,
 		];
 
 		if ( ! empty( $auth_header['headers'] ) ) {
