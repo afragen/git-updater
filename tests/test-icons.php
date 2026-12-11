@@ -93,6 +93,60 @@ class Test_Icons extends WP_UnitTestCase {
 		$this->assertSame( '', Icons::get( 'no-such-icon' ) );
 	}
 
+	public function test_get_falls_back_to_dashicon_when_core_admin_unavailable(): void {
+		if ( ! function_exists( 'wp_unregister_icon_collection' )
+			|| ! class_exists( 'WP_Icon_Collections_Registry' )
+			|| ! class_exists( 'WP_Icons_Registry' )
+		) {
+			$this->markTestSkipped( 'WordPress Icons API requires WordPress 7.1+.' );
+		}
+
+		$collections = WP_Icon_Collections_Registry::get_instance();
+		$collection  = $collections->get_registered( 'core-admin' );
+		if ( null === $collection ) {
+			$this->markTestSkipped( 'The core-admin icon collection is not registered.' );
+		}
+
+		$icons = [];
+		foreach ( WP_Icons_Registry::get_instance()->get_registered_icons() as $icon ) {
+			if ( 'core-admin' !== $icon['collection'] ) {
+				continue;
+			}
+
+			$args = [
+				'label'   => $icon['label'],
+				'content' => $icon['content'],
+			];
+			if ( isset( $icon['keywords'] ) ) {
+				$args['keywords'] = $icon['keywords'];
+			}
+			$icons[ $icon['name'] ] = $args;
+		}
+
+		wp_unregister_icon_collection( 'core-admin' );
+
+		try {
+			$this->assertFalse( Icons::is_available() );
+
+			$output = Icons::get( 'plugin' );
+
+			$this->assertStringContainsString( 'dashicons-admin-plugins', $output );
+			$this->assertStringNotContainsString( '<svg', $output );
+		} finally {
+			wp_register_icon_collection(
+				'core-admin',
+				[
+					'label'       => $collection['label'],
+					'description' => $collection['description'],
+					'public'      => $collection['public'],
+				]
+			);
+			foreach ( $icons as $name => $args ) {
+				wp_register_icon( $name, $args );
+			}
+		}
+	}
+
 	public function test_dashicon_fallback_markup(): void {
 		foreach ( $this->get_map() as $key => $icon ) {
 			$class  = 'gu-icon gu-icon-' . $key;

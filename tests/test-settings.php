@@ -1418,7 +1418,7 @@ class Test_Settings_Display_Gu_Repos extends GU_Test_Case {
 		ob_start();
 		$this->call_private( 'display_gu_repos', [ 'github' ] );
 		$output = ob_get_clean();
-		$this->assertStringContainsString( '<button type="button"', $output );
+		$this->assertMatchesRegularExpression( '/<button\b[^>]*\btype="button"/', $output );
 		$this->assertStringContainsString( 'gu-flush-repo', $output );
 		$this->assertStringContainsString( 'data-flush-url="', $output );
 		$this->assertStringContainsString( 'flush-repo-cache', $output );
