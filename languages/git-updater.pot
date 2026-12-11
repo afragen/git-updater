@@ -2,145 +2,216 @@
 # This file is distributed under the GPL-3.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Git Updater 14.4.2.4\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/git-updater\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-02T23:09:14+00:00\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"X-Generator: WP-CLI 2.12.0\n"
+"POT-Creation-Date: 2026-12-11T05:42:19+00:00\n"
+"Project-Id-Version: Git Updater 15.0.1.1\n"
+"Report-Msgid-Bugs-To: https://github.com/afragen/git-updater/issues\n"
 "X-Domain: git-updater\n"
+"X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
-#: git-updater.php
+#: git-updater.php:12
+#: src/Git_Updater/Icons.php:205
 #: src/Git_Updater/Settings.php:182
 #: src/Git_Updater/Settings.php:308
 msgid "Git Updater"
 msgstr ""
 
 #. Plugin URI of the plugin
-#: git-updater.php
+#: git-updater.php:14
 msgid "https://git-updater.com"
 msgstr ""
 
 #. Description of the plugin
-#: git-updater.php
+#: git-updater.php:15
 msgid "A plugin to automatically update GitHub hosted plugins, themes, and language packs. Additional API plugins available for Bitbucket, GitLab, Gitea, and Gist."
 msgstr ""
 
 #. Author of the plugin
-#: git-updater.php
+#: git-updater.php:17
 msgid "Andy Fragen"
 msgstr ""
 
 #. Author URI of the plugin
-#: git-updater.php
+#: git-updater.php:18
 msgid "https://thefragens.com"
 msgstr ""
 
-#: src/Git_Updater/Additions/Repo_List_Table.php:217
+#: src/Git_Updater/Additions/Repo_List_Table.php:168
+#: src/Git_Updater/Additions/Repo_List_Table.php:290
+msgid "Quick Edit"
+msgstr ""
+
+#: src/Git_Updater/Additions/Repo_List_Table.php:171
+#: src/Git_Updater/Additions/Repo_List_Table.php:343
 msgid "Slug"
 msgstr ""
 
-#: src/Git_Updater/Additions/Repo_List_Table.php:218
+#: src/Git_Updater/Additions/Repo_List_Table.php:175
+#: src/Git_Updater/Additions/Repo_List_Table.php:344
 msgid "URL"
 msgstr ""
 
-#: src/Git_Updater/Additions/Repo_List_Table.php:219
-#: src/Git_Updater/Additions/Settings.php:243
+#: src/Git_Updater/Additions/Repo_List_Table.php:179
+#: src/Git_Updater/Additions/Repo_List_Table.php:345
+#: src/Git_Updater/Additions/Settings.php:534
 msgid "Primary Branch"
 msgstr ""
 
-#: src/Git_Updater/Additions/Repo_List_Table.php:220
-#: src/Git_Updater/Additions/Settings.php:257
-msgid "Release Asset"
-msgstr ""
-
-#: src/Git_Updater/Additions/Repo_List_Table.php:221
-#: src/Git_Updater/Additions/Settings.php:270
-msgid "Private Package"
-msgstr ""
-
-#: src/Git_Updater/Additions/Repo_List_Table.php:222
-msgid "Lite Client"
-msgstr ""
-
-#: src/Git_Updater/Additions/Repo_List_Table.php:223
+#: src/Git_Updater/Additions/Repo_List_Table.php:187
+#: src/Git_Updater/Additions/Repo_List_Table.php:349
 msgid "Type"
 msgstr ""
 
-#: src/Git_Updater/Additions/Repo_List_Table.php:269
-msgid "Delete"
+#: src/Git_Updater/Additions/Repo_List_Table.php:196
+#: src/Git_Updater/Additions/Repo_List_Table.php:346
+#: src/Git_Updater/Additions/Settings.php:548
+msgid "Release Asset"
 msgstr ""
 
-#: src/Git_Updater/Additions/Repo_List_Table.php:292
-#: src/Git_Updater/OAuth/OAuth_Connect.php:238
-#: src/Git_Updater/OAuth/OAuth_Connect.php:299
-#: src/Git_Updater/OAuth/OAuth_Connect.php:317
-#: src/Git_Updater/OAuth/OAuth_Connect.php:321
-msgid "Forbidden"
+#: src/Git_Updater/Additions/Repo_List_Table.php:201
+#: src/Git_Updater/Additions/Repo_List_Table.php:347
+#: src/Git_Updater/Additions/Settings.php:561
+msgid "Private Package"
 msgstr ""
 
-#: src/Git_Updater/Additions/Repo_List_Table.php:316
-msgid "Items would go to edit when we write that code."
-msgstr ""
-
-#: src/Git_Updater/Additions/Repo_List_Table.php:470
-msgid "Addition Packages List Table"
-msgstr ""
-
-#: src/Git_Updater/Additions/Settings.php:139
-msgid "Additions"
-msgstr ""
-
-#: src/Git_Updater/Additions/Settings.php:197
-msgid "Addition Packages"
-msgstr ""
-
-#: src/Git_Updater/Additions/Settings.php:204
-msgid "Repository Type"
-msgstr ""
-
-#: src/Git_Updater/Additions/Settings.php:216
-msgid "Repository Slug"
-msgstr ""
-
-#: src/Git_Updater/Additions/Settings.php:223
-msgid "Ensure proper slug for plugin or theme."
-msgstr ""
-
-#: src/Git_Updater/Additions/Settings.php:230
-msgid "Repository URI"
-msgstr ""
-
-#: src/Git_Updater/Additions/Settings.php:237
-msgid "Ensure proper URI for plugin or theme."
-msgstr ""
-
-#: src/Git_Updater/Additions/Settings.php:250
-msgid "Ensure proper primary branch, default is `master`"
-msgstr ""
-
-#: src/Git_Updater/Additions/Settings.php:264
-msgid "Check if a release asset is required."
-msgstr ""
-
-#: src/Git_Updater/Additions/Settings.php:277
-msgid "Check if this package is not to be shared with aggregators."
-msgstr ""
-
-#: src/Git_Updater/Additions/Settings.php:283
+#: src/Git_Updater/Additions/Repo_List_Table.php:206
+#: src/Git_Updater/Additions/Settings.php:574
 msgid "Uses Git Updater Lite"
 msgstr ""
 
-#: src/Git_Updater/Additions/Settings.php:290
+#: src/Git_Updater/Additions/Repo_List_Table.php:211
+msgid "Update"
+msgstr ""
+
+#: src/Git_Updater/Additions/Repo_List_Table.php:212
+msgid "Cancel"
+msgstr ""
+
+#. translators: %s: addition slug.
+#: src/Git_Updater/Additions/Repo_List_Table.php:289
+#, php-format
+msgid "Quick edit &#8220;%s&#8221; inline"
+msgstr ""
+
+#: src/Git_Updater/Additions/Repo_List_Table.php:348
+msgid "Lite Client"
+msgstr ""
+
+#: src/Git_Updater/Additions/Repo_List_Table.php:395
+msgid "Delete"
+msgstr ""
+
+#: src/Git_Updater/Additions/Repo_List_Table.php:418
+#: src/Git_Updater/OAuth/OAuth_Connect.php:230
+#: src/Git_Updater/OAuth/OAuth_Connect.php:291
+#: src/Git_Updater/OAuth/OAuth_Connect.php:309
+#: src/Git_Updater/OAuth/OAuth_Connect.php:313
+msgid "Forbidden"
+msgstr ""
+
+#: src/Git_Updater/Additions/Repo_List_Table.php:448
+msgid "Items would go to edit when we write that code."
+msgstr ""
+
+#: src/Git_Updater/Additions/Repo_List_Table.php:604
+msgid "Addition Packages List Table"
+msgstr ""
+
+#: src/Git_Updater/Additions/Repo_List_Table.php:606
+#: src/Git_Updater/Additions/Settings.php:443
+#: src/Git_Updater/Additions/Settings.php:451
+msgid "Add Package"
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:99
+msgid "Sorry, you are not allowed to edit additions."
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:136
+msgid "This addition no longer exists. Reload the page and try again."
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:226
+msgid "Repository slug and URI are required."
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:233
+msgid "Invalid repository type."
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:239
+msgid "A plugin slug must include the main plugin file, e.g. plugin-slug/plugin-slug.php."
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:242
+msgid "A theme slug must be the theme directory name only."
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:247
+msgid "An addition with this slug already exists."
+msgstr ""
+
+#. translators: %s: addition slug.
+#: src/Git_Updater/Additions/Settings.php:292
+#, php-format
+msgid "Package %s added."
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:349
+msgid "Additions"
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:394
+msgid "Error while saving the changes."
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:488
+msgid "Addition Packages"
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:495
+msgid "Repository Type"
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:507
+msgid "Repository Slug"
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:514
+msgid "Ensure proper slug for plugin or theme."
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:521
+msgid "Repository URI"
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:528
+msgid "Ensure proper URI for plugin or theme."
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:541
+msgid "Ensure proper primary branch, default is `master`"
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:555
+msgid "Check if a release asset is required."
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:568
+msgid "Check if this package is not to be shared with aggregators."
+msgstr ""
+
+#: src/Git_Updater/Additions/Settings.php:581
 msgid "Check if this package is distributed to git-updater-lite clients. This is a distribution flag, not a privacy marker; the package must also carry an `Update URI:` header. Private packages are approved per client on the Lite Clients tab."
 msgstr ""
 
-#: src/Git_Updater/Additions/Settings.php:324
+#: src/Git_Updater/Additions/Settings.php:615
 msgid "If there are git repositories that do not natively support Git Updater you can add them here."
 msgstr ""
 
@@ -162,7 +233,7 @@ msgid "GitHub OAuth"
 msgstr ""
 
 #: src/Git_Updater/API/GitHub_API.php:602
-#: src/Git_Updater/OAuth/OAuth_Connect.php:155
+#: src/Git_Updater/OAuth/OAuth_Connect.php:151
 msgid "Remove Token"
 msgstr ""
 
@@ -209,7 +280,7 @@ msgstr ""
 msgid "Zipfile install requires an https URL from an allowed git host."
 msgstr ""
 
-#: src/Git_Updater/Base.php:729
+#: src/Git_Updater/Base.php:768
 msgid "Updates via Git Updater"
 msgstr ""
 
@@ -245,6 +316,14 @@ msgstr ""
 
 #: src/Git_Updater/Branch.php:460
 msgid "Switch to release "
+msgstr ""
+
+#: src/Git_Updater/Icons.php:206
+msgid "Icons used by Git Updater admin screens."
+msgstr ""
+
+#: src/Git_Updater/Icons.php:213
+msgid "Private repository"
 msgstr ""
 
 #: src/Git_Updater/Install.php:115
@@ -314,64 +393,72 @@ msgctxt "This refers to a network activation in a multisite installation"
 msgid "Network Enable"
 msgstr ""
 
-#: src/Git_Updater/Lite_Clients.php:254
-#: src/Git_Updater/Lite_Clients.php:286
+#: src/Git_Updater/Lite_Clients.php:261
+#: src/Git_Updater/Lite_Clients.php:293
 msgid "Lite Clients"
 msgstr ""
 
-#: src/Git_Updater/Lite_Clients.php:287
+#: src/Git_Updater/Lite_Clients.php:294
 msgid "Each git-updater-lite site generates its own key when it first requests a private package, and appears below as a pending client. Approve a client once to let it receive the private packages it requests; revoke to withdraw access. Only a hash of each key is stored."
 msgstr ""
 
-#: src/Git_Updater/Lite_Clients.php:303
+#: src/Git_Updater/Lite_Clients.php:295
+msgid "Labels are self-reported. Before approving, verify the full key fingerprint against the one shown on the client site (Dashboard → Updates)."
+msgstr ""
+
+#: src/Git_Updater/Lite_Clients.php:311
 msgid "No Lite-distributed private packages were found."
 msgstr ""
 
-#: src/Git_Updater/Lite_Clients.php:316
+#: src/Git_Updater/Lite_Clients.php:324
 msgid "⚠️ private repository"
 msgstr ""
 
-#: src/Git_Updater/Lite_Clients.php:336
+#: src/Git_Updater/Lite_Clients.php:352
+msgid "Reject all pending"
+msgstr ""
+
+#: src/Git_Updater/Lite_Clients.php:367
 msgid "Approved clients"
 msgstr ""
 
-#: src/Git_Updater/Lite_Clients.php:337
+#: src/Git_Updater/Lite_Clients.php:368
 msgid "Pending requests"
 msgstr ""
 
-#: src/Git_Updater/Lite_Clients.php:342
+#: src/Git_Updater/Lite_Clients.php:373
 msgid "None."
 msgstr ""
 
-#: src/Git_Updater/Lite_Clients.php:347
+#: src/Git_Updater/Lite_Clients.php:378
 msgid "Client"
 msgstr ""
 
-#: src/Git_Updater/Lite_Clients.php:348
-msgid "Key"
-msgstr ""
-
-#: src/Git_Updater/Lite_Clients.php:349
-msgid "Seen"
-msgstr ""
-
-#: src/Git_Updater/Lite_Clients.php:350
-msgid "Action"
-msgstr ""
-
-#: src/Git_Updater/Lite_Clients.php:354
-msgid "(unlabeled)"
-msgstr ""
-
-#: src/Git_Updater/Lite_Clients.php:357
-msgid "Revoke"
-msgstr ""
-
-#: src/Git_Updater/Lite_Clients.php:357
-msgid "Approve"
+#: src/Git_Updater/Lite_Clients.php:379
+msgid "Key fingerprint (SHA-256)"
 msgstr ""
 
 #: src/Git_Updater/Lite_Clients.php:380
+msgid "Seen"
+msgstr ""
+
+#: src/Git_Updater/Lite_Clients.php:381
+msgid "Action"
+msgstr ""
+
+#: src/Git_Updater/Lite_Clients.php:385
+msgid "(unlabeled)"
+msgstr ""
+
+#: src/Git_Updater/Lite_Clients.php:388
+msgid "Revoke"
+msgstr ""
+
+#: src/Git_Updater/Lite_Clients.php:388
+msgid "Approve"
+msgstr ""
+
+#: src/Git_Updater/Lite_Clients.php:411
 msgid "Reject"
 msgstr ""
 
@@ -399,49 +486,49 @@ msgstr ""
 msgid "Purchase from Store"
 msgstr ""
 
-#: src/Git_Updater/OAuth/OAuth_Connect.php:176
+#: src/Git_Updater/OAuth/OAuth_Connect.php:168
 msgid "Connected"
 msgstr ""
 
-#: src/Git_Updater/OAuth/OAuth_Connect.php:177
+#: src/Git_Updater/OAuth/OAuth_Connect.php:169
 msgid "Disconnect"
 msgstr ""
 
-#: src/Git_Updater/OAuth/OAuth_Connect.php:187
+#: src/Git_Updater/OAuth/OAuth_Connect.php:179
 msgid "Define GIT_UPDATER_OAUTH_CONNECTOR_URL in wp-config.php to enable OAuth."
 msgstr ""
 
-#: src/Git_Updater/OAuth/OAuth_Connect.php:219
+#: src/Git_Updater/OAuth/OAuth_Connect.php:211
 msgid "Please enter Gitea Server URL and OAuth App Client ID first."
 msgstr ""
 
 #. translators: %s is the provider label, e.g. "GitHub".
-#: src/Git_Updater/OAuth/OAuth_Connect.php:227
+#: src/Git_Updater/OAuth/OAuth_Connect.php:219
 #, php-format
 msgid "Connect %s"
 msgstr ""
 
 #. translators: %s is the provider label, e.g. "GitHub".
-#: src/Git_Updater/OAuth/OAuth_Connect.php:806
+#: src/Git_Updater/OAuth/OAuth_Connect.php:808
 #, php-format
 msgid "Git Updater: %s OAuth access has been revoked"
 msgstr ""
 
 #. translators: 1: provider label, 2: settings page URL.
-#: src/Git_Updater/OAuth/OAuth_Connect.php:816
+#: src/Git_Updater/OAuth/OAuth_Connect.php:818
 #, php-format
 msgid "Git Updater was unable to refresh your %1$s OAuth access token, so the token has been revoked and removed. Please reconnect using the Connect button on the Git Updater settings page: %2$s"
 msgstr ""
 
 #. translators: 1: provider label
-#: src/Git_Updater/OAuth/OAuth_Connect.php:822
-#: src/Git_Updater/OAuth/OAuth_Connect.php:837
+#: src/Git_Updater/OAuth/OAuth_Connect.php:824
+#: src/Git_Updater/OAuth/OAuth_Connect.php:839
 #, php-format
 msgid "If you are receiving this email and are not using %s, please disregard this message. You can add a filter to disable this notification by adding the following to your site."
 msgstr ""
 
 #. translators: 1: provider label, 2: settings page URL.
-#: src/Git_Updater/OAuth/OAuth_Connect.php:831
+#: src/Git_Updater/OAuth/OAuth_Connect.php:833
 #, php-format
 msgid "Your %1$s OAuth access token is empty, so Git Updater cannot access your private repositories. Please reconnect using the Connect button on the Git Updater settings page: %2$s"
 msgstr ""
@@ -494,7 +581,7 @@ msgid "REST API endpoints for webhook branch resetting begin at: %s"
 msgstr ""
 
 #: src/Git_Updater/Settings.php:162
-#: src/Git_Updater/Settings.php:835
+#: src/Git_Updater/Settings.php:841
 msgid "Settings"
 msgstr ""
 
@@ -557,7 +644,7 @@ msgid "Bypass WP-Cron Background Processing for Debugging"
 msgstr ""
 
 #: src/Git_Updater/Settings.php:517
-#: src/Git_Updater/Settings.php:905
+#: src/Git_Updater/Settings.php:911
 msgid "Name not available"
 msgstr ""
 
@@ -573,28 +660,34 @@ msgstr ""
 msgid "The following plugins or themes might exist on wp.org, but any updates will be downloaded from their respective git repositories."
 msgstr ""
 
-#: src/Git_Updater/Settings.php:871
+#: src/Git_Updater/Settings.php:877
 msgid "This is a private repository."
 msgstr ""
 
-#: src/Git_Updater/Settings.php:872
+#: src/Git_Updater/Settings.php:878
 msgid "This repository has not connected to the API or was unable to connect."
 msgstr ""
 
-#: src/Git_Updater/Settings.php:873
+#: src/Git_Updater/Settings.php:879
 msgid "This repository is hosted on WordPress.org."
 msgstr ""
 
-#: src/Git_Updater/Settings.php:874
+#: src/Git_Updater/Settings.php:880
 msgid "This repository has been ignored and does not connect to the API."
 msgstr ""
 
-#: src/Git_Updater/Settings.php:918
+#: src/Git_Updater/Settings.php:925
 msgid "Installed Plugins and Themes"
 msgstr ""
 
+#. translators: %s is plugin or theme icon.
+#: src/Git_Updater/Settings.php:927
+#, php-format
+msgid "Flush individual repository caches by clicking the %1$s or %2$s icons."
+msgstr ""
+
 #. translators: %s is the name of the plugin or theme.
-#: src/Git_Updater/Settings.php:938
+#: src/Git_Updater/Settings.php:950
 #, php-format
 msgid "Flush %s cache"
 msgstr ""
@@ -664,6 +757,6 @@ msgstr ""
 msgid "%1$sAutomatic update is unavailable for this theme.%2$s"
 msgstr ""
 
-#: src/Git_Updater/Traits/GU_Trait.php:1146
+#: src/Git_Updater/Traits/GU_Trait.php:1145
 msgid "There may be a problem with WP-Cron. A Git Updater WP-Cron event is overdue."
 msgstr ""
