@@ -70,7 +70,7 @@ class API {
 	/**
 	 * Variable to hold AWS redirect URL.
 	 *
-	 * @var string|WP_Error $redirect
+	 * @var string|WP_Error|null $redirect
 	 */
 	protected $redirect;
 
@@ -684,18 +684,21 @@ class API {
 	/**
 	 * Get release asset redirect URL.
 	 *
-	 * @param string $asset    Release asset URL.
-	 * @param bool   $aws      Whether to check for AWS expiration.
-	 * @param bool   $override Whether to override the cache.
+	 * @param string      $asset    Release asset URL.
+	 * @param bool        $aws      Whether to check for AWS expiration.
+	 * @param bool        $override Whether to override the cache.
+	 * @param string|null $slug     Target repo slug when called on a shared API object.
 	 *
 	 * @return false|string
 	 */
-	public function get_release_asset_redirect( $asset, $aws = false, $override = false ) {
-		$rest = false;
+	public function get_release_asset_redirect( $asset, $aws = false, $override = false, ?string $slug = null ) {
+		$rest           = false;
+		$this->redirect = null;
 		if ( ! $asset ) {
 			return false;
 		}
-		$cache = $this->get_repo_cache( $this->type->slug ?? false, false, [ 'timeout', 'release_asset', 'release_asset_redirect' ] ) ?: [];
+		$cache_slug = $slug ?? $this->type->slug ?? false;
+		$cache      = $this->get_repo_cache( $cache_slug, false, [ 'timeout', 'release_asset', 'release_asset_redirect' ] ) ?: [];
 
 		// Unset release asset url if older than 5 min to account for AWS expiration.
 		if ( $aws && ( time() - strtotime( "-{$this->hours} hours", $cache['timeout'] ) ) >= 300 ) {
@@ -734,7 +737,7 @@ class API {
 		}
 
 		if ( ! empty( $this->redirect ) ) {
-			$this->set_repo_cache( 'release_asset_redirect', $this->redirect );
+			$this->set_repo_cache( 'release_asset_redirect', $this->redirect, $cache_slug );
 
 			return $this->redirect;
 		}

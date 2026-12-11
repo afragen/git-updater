@@ -25,10 +25,11 @@ The `update-api` REST endpoint (`GET /wp-json/git-updater/v1/update-api/?slug=<s
 Instead of returning the auth token, replace `download_link` with a signed, time-limited proxy URL that points back to the server. The server fetches the upstream package using its stored auth token and streams it to the client.
 
 **New flow:**
-1. `update-api` returns `download_link` pointing to: `/wp-json/git-updater/v1/download/{slug}?expires={ts}&signature={hmac}`
+1. `update-api` returns `download_link` pointing to: `/wp-json/git-updater/v1/download/{slug}?expires={ts}&signature={hmac}&ctx={repo_type}:{auth_type}:{auth_hash}`
 2. `auth_header` is **removed** from the response entirely
 3. When WordPress downloads from the proxy URL, the `download` endpoint:
-   - Validates the HMAC signature and expiry (5 min TTL)
+   - Validates the HMAC over the v2 payload (`v`, `slug`, `expires`, `ctx`) and the expiry
+   - Validates the signed context against the resolved repo type and, for `api`/`lite`, the current API key or Lite grant
    - Reconstructs the real upstream download URL and auth headers (same logic as current `get_api_data`)
    - Streams the upstream response back to the client
 
@@ -58,18 +59,18 @@ The condition mirrors the existing `$private_or_token` + gitlab/gitea check in `
 
 Added after existing `update-api` route:
 ```
-GET /wp-json/git-updater/v1/download/{slug}?expires={ts}&signature={hmac}
+GET /wp-json/git-updater/v1/download/{slug}?expires={ts}&signature={hmac}&ctx={repo_type}:{auth_type}:{auth_hash}
 ```
 
 #### New methods
 
-- **`sign_download_url( string $slug, int $ttl_seconds = 300 ): string`** — Generates HMAC-SHA256 signed proxy URLs using `wp_salt('auth')` as the secret.
+- **`sign_download_url( string $slug, int $ttl_seconds = 43200, string $repo_type = 'plugin', string $auth_type = 'public', string $auth_hash = '' ): string`** — Generates HMAC-SHA256 signed proxy URLs using `wp_salt('auth')` as the secret. The v2 payload is JSON and includes the signed `ctx` (`repo_type:auth_type:auth_hash`).
 
-- **`verify_download_signature( string $slug, int $expires, string $signature ): bool`** — Validates signature and expiry using `hash_equals()` for timing-safe comparison.
+- **`verify_download_signature( string $slug, int $expires, string $signature, string $context = '' ): bool`** — Validates the v2 payload when a context is present, or the legacy `slug|expires` payload when it is empty, using `hash_equals()` for timing-safe comparison.
 
-- **`proxy_download( WP_REST_Request $request ): WP_Error|void`** — Core proxy handler. Validates signature, resolves upstream URL + auth headers via `build_download_metadata()`, fetches from git host with `wp_remote_get( stream => true )`, streams zip to client. Uses `register_shutdown_function` for temp file cleanup.
+- **`proxy_download( WP_REST_Request $request ): WP_Error|void`** — Core proxy handler. Validates signature and context, resolves upstream URL + auth headers via `build_download_metadata()`, fetches from git host with `wp_remote_get( stream => true )`, streams zip to client. Uses `register_shutdown_function` for temp file cleanup.
 
-- **`build_download_metadata( string $slug ): array|WP_Error`** — Resolves upstream download URL and auth headers server-side. Includes all three header-building steps:
+- **`build_download_metadata( string $slug ): array|WP_Error`** — Resolves upstream download URL, repo type, proxy need, and auth headers server-side. Includes all three header-building steps:
   1. `API::add_auth_header()` — Authorization + git-server identification
   2. `API::unset_release_asset_auth()` — strips auth from AWS/S3 URLs
   3. `API::add_accept_header()` — `Accept: application/octet-stream` for GitHub release assets
@@ -87,6 +88,8 @@ For `plugins-api`/`themes-api`: existing behavior unchanged.
 | Failure | Proxy response | Client (lite) experience |
 |---|---|---|
 | Signature expired/tampered | HTTP 403 | Download fails, retries next cron check |
+| Context repo type mismatch | HTTP 403 | Download fails, fetch a fresh link |
+| API key rotated / Lite grant revoked | HTTP 403 | Download fails, fetch a fresh link |
 | Slug not found / private_package | HTTP 404 | Download fails, retries next cycle |
 | Upstream network error | HTTP 502 | Download fails, retries next cycle |
 | Upstream HTTP error (403/404) | HTTP 502 | Persists until token/config fixed |
@@ -106,11 +109,11 @@ Earlier revisions of this document said 5 minutes; that was never the implemente
 
 ## Verification
 
-1. `verify_download_signature()` with valid, expired, and tampered signatures
+1. `verify_download_signature()` with valid, expired, and tampered signatures, including the v2 context payload
 2. `proxy_download()` with a mock upstream returning a known zip
 3. Manual: curl `update-api` — confirm `auth_header` absent, `download_link` points to proxy for private repos
-4. Manual: curl proxy URL — confirm zip downloads; after expiry — confirm 403
-5. Public repo test: confirm `download_link` still points directly to github.com
+4. Manual: curl proxy URL — confirm zip downloads; after expiry — confirm 403; with a mismatched `ctx` — confirm 403
+5. Public repo test: confirm `download_link` still points directly to github.com when the slug does not need the proxy
 6. Release asset test: confirm `Accept: application/octet-stream` sent upstream
 7. git-updater-lite integration: install lite on separate site, confirm updates work
 8. `npm test` / `npm run test:multisite` — all existing tests pass
@@ -140,8 +143,9 @@ Five low-severity residuals are accepted by design:
 
 4. **Nocache headers are advisory, not enforceable.** Core sends nocache headers only to
    authenticated requests (`rest_send_nocache_headers` defaults to `is_user_logged_in()`), so
-   `REST_API::add_nocache_headers()` marks `update-api`, `plugins-api`, `themes-api` and
-   `download-token/{slug}` uncacheable on `rest_post_dispatch` for anonymous callers. A page cache
+   `REST_API::add_nocache_headers()` marks `update-api`, `plugins-api`, `themes-api`,
+   `download-token/{slug}`, `repos`, `flush-repo-cache`, `reset-branch` and
+   `update-api-additions` uncacheable on `rest_post_dispatch` for anonymous callers. A page cache
    that ignores `Cache-Control` can still replay a token — Batcache, for example, sizes its own TTL
    from the `max-age` digit and may serve a stale entry via `use_stale` while regenerating. The
    blunt instrument (`DONOTCACHEPAGE` / `batcache_cancel()`) is deliberately not used; revisit if

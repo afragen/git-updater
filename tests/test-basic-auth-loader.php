@@ -226,6 +226,49 @@ class Test_Basic_Auth_Loader extends WP_UnitTestCase {
 		$this->assertFalse( $slug );
 	}
 
+	/**
+	 * A repo-scoped API object already knows its slug, so a request-supplied
+	 * slug must not redirect credential selection to another repo.
+	 */
+	public function test_repo_scoped_object_slug_wins_over_request_slug(): void {
+		$_REQUEST['slug'] = 'other-plugin';
+
+		$headers = [ 'host' => 'api.github.com' ];
+		$repos   = [
+			'test-plugin'  => (object) [ 'git' => 'github' ],
+			'other-plugin' => (object) [ 'git' => 'github' ],
+		];
+
+		$slug = $this->get_slug_for_credentials( $headers, $repos, 'https://api.github.com/', [] );
+
+		$this->assertSame( 'test-plugin', $slug );
+	}
+
+	/**
+	 * The per-slug token for the object's repo wins over a steered request slug.
+	 */
+	public function test_get_credentials_uses_repo_scoped_token_over_request_slug(): void {
+		$existing = get_site_option( 'git_updater', [] );
+		update_site_option(
+			'git_updater',
+			array_merge(
+				$existing,
+				[
+					'test-plugin'  => 'token-test',
+					'other-plugin' => 'token-other',
+				]
+			)
+		);
+		$_REQUEST['slug'] = 'other-plugin';
+
+		$credentials = $this->get_credentials( 'https://api.github.com/repos/owner/repo' );
+
+		update_site_option( 'git_updater', $existing );
+
+		$this->assertSame( 'token-test', $credentials['token'] );
+		$this->assertSame( 'test-plugin', $credentials['slug'] );
+	}
+
 	// -------------------------------------------------------------------------
 	// unset_release_asset_auth()
 	// -------------------------------------------------------------------------

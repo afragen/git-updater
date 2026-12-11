@@ -144,9 +144,11 @@ class Test_REST_API_Nocache_Headers extends WP_UnitTestCase {
 			'themes-api'       => [ '/git-updater/v1/themes-api', true ],
 			'download-token'   => [ '/git-updater/v1/download-token/my-plugin', true ],
 			'download'         => [ '/git-updater/v1/download/my-plugin', false ],
-			'repos'            => [ '/git-updater/v1/repos', false ],
+			'repos'            => [ '/git-updater/v1/repos', true ],
 			'test'             => [ '/git-updater/v1/test', false ],
-			'reset-branch'     => [ '/git-updater/v1/reset-branch', false ],
+			'reset-branch'     => [ '/git-updater/v1/reset-branch', true ],
+			'flush-repo-cache' => [ '/git-updater/v1/flush-repo-cache', true ],
+			'update-api-additions' => [ '/git-updater/v1/update-api-additions', true ],
 			'deprecated-update' => [ '/github-updater/v1/update', false ],
 		];
 	}
@@ -1916,6 +1918,29 @@ class Test_REST_API_Download_Proxy extends WP_UnitTestCase {
 		$this->rest = new REST_API();
 	}
 
+	public function tear_down(): void {
+		delete_site_option( 'git_updater_additions' );
+		parent::tear_down();
+	}
+
+	/**
+	 * Flag the fixture repo as Lite-distributed so a slug needs the proxy.
+	 */
+	private function enable_lite_fixture(): void {
+		update_site_option(
+			'git_updater_additions',
+			[
+				[
+					'slug'            => self::SLUG . '/' . self::SLUG . '.php',
+					'type'            => 'github_plugin',
+					'uri'             => 'https://github.com/afragen/test-gu-plugin',
+					'uses_lite'       => true,
+					'private_package' => false,
+				],
+			]
+		);
+	}
+
 	// -------------------------------------------------------------------------
 	// sign_download_url() — private method via reflection
 	// -------------------------------------------------------------------------
@@ -2013,8 +2038,9 @@ class Test_REST_API_Download_Proxy extends WP_UnitTestCase {
 		$url = $sign->invoke( $this->rest, 'my-slug' );
 		preg_match( '/[?&]expires=(\d+)/', $url, $m_expires );
 		preg_match( '/[?&]signature=([a-f0-9]{64})/', $url, $m_sig );
+		preg_match( '/[?&]ctx=([^&]+)/', $url, $m_ctx );
 
-		$result = $verify->invoke( $this->rest, 'my-slug', (int) $m_expires[1], $m_sig[1] );
+		$result = $verify->invoke( $this->rest, 'my-slug', (int) $m_expires[1], $m_sig[1], rawurldecode( $m_ctx[1] ) );
 
 		$this->assertTrue( $result );
 	}
@@ -2084,8 +2110,9 @@ class Test_REST_API_Download_Proxy extends WP_UnitTestCase {
 		$url = $sign->invoke( $this->rest, 'custom-ttl-slug', 120 );
 		preg_match( '/[?&]expires=(\d+)/', $url, $m_expires );
 		preg_match( '/[?&]signature=([a-f0-9]{64})/', $url, $m_sig );
+		preg_match( '/[?&]ctx=([^&]+)/', $url, $m_ctx );
 
-		$result = $verify->invoke( $this->rest, 'custom-ttl-slug', (int) $m_expires[1], $m_sig[1] );
+		$result = $verify->invoke( $this->rest, 'custom-ttl-slug', (int) $m_expires[1], $m_sig[1], rawurldecode( $m_ctx[1] ) );
 
 		$this->assertTrue( $result );
 	}
@@ -2946,6 +2973,7 @@ class Test_REST_API_Download_Proxy extends WP_UnitTestCase {
 
 	public function test_get_download_token_returns_403_when_privacy_unknown_from_meta_failure(): void {
 		$this->skip_if_fixture_absent();
+		$this->enable_lite_fixture();
 
 		Singleton::reset();
 		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
@@ -3255,6 +3283,19 @@ class Test_REST_API_Download_Proxy extends WP_UnitTestCase {
 		$this->assertGreaterThanOrEqual( 400, $response->get_status() );
 	}
 
+	public function test_download_route_rejects_array_signature(): void {
+		$GLOBALS['wp_rest_server'] = null;
+		$server = rest_get_server();
+
+		$request = new WP_REST_Request( 'GET', '/git-updater/v1/download/test-slug' );
+		$request->set_param( 'slug', 'test-slug' );
+		$request->set_param( 'expires', (string) ( time() + 300 ) );
+		$request->set_param( 'signature', [ 'x' ] );
+		$response = $server->dispatch( $request );
+
+		$this->assertSame( 400, $response->get_status() );
+	}
+
 	// -------------------------------------------------------------------------
 	// build_download_metadata() — no download link path
 	// -------------------------------------------------------------------------
@@ -3466,8 +3507,27 @@ class Test_REST_API_Download_Proxy extends WP_UnitTestCase {
 		$this->assertWPError( $response );
 	}
 
+	public function test_get_download_token_returns_403_for_public_repo_without_proxy(): void {
+		$this->skip_if_fixture_absent();
+
+		add_filter( 'pre_http_request', [ $this, 'mock_http_build' ], 10, 3 );
+
+		new Base();
+		$GLOBALS['wp_rest_server'] = null;
+		$server = rest_get_server();
+
+		$request  = new WP_REST_Request( 'GET', '/git-updater/v1/download-token/' . self::SLUG );
+		$response = $server->dispatch( $request );
+
+		remove_filter( 'pre_http_request', [ $this, 'mock_http_build' ], 10 );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'gu_no_proxy', $response->get_data()['code'] );
+	}
+
 	public function test_get_download_token_signs_url_on_success(): void {
 		$this->skip_if_fixture_absent();
+		$this->enable_lite_fixture();
 
 		new Base();
 
@@ -3502,6 +3562,7 @@ class Test_REST_API_Download_Proxy extends WP_UnitTestCase {
 
 	public function test_get_download_token_returns_200_for_valid_slug(): void {
 		$this->skip_if_fixture_absent();
+		$this->enable_lite_fixture();
 
 		add_filter( 'pre_http_request', [ $this, 'mock_http_build' ], 10, 3 );
 
@@ -3524,6 +3585,7 @@ class Test_REST_API_Download_Proxy extends WP_UnitTestCase {
 
 	public function test_get_download_token_does_not_gate_public_repo_with_client_key(): void {
 		$this->skip_if_fixture_absent();
+		$this->enable_lite_fixture();
 
 		add_filter( 'pre_http_request', [ $this, 'mock_http_build' ], 10, 3 );
 		add_filter( 'git_updater_lite_client_key', fn() => 'some-key' );
@@ -3544,6 +3606,7 @@ class Test_REST_API_Download_Proxy extends WP_UnitTestCase {
 
 	public function test_get_download_token_returns_200_for_approved_client_key(): void {
 		$this->skip_if_fixture_absent();
+		$this->enable_lite_fixture();
 
 		add_filter( 'pre_http_request', [ $this, 'mock_http_build' ], 10, 3 );
 		add_filter( 'git_updater_lite_client_key', fn() => 'approved-client-key' );
@@ -3564,6 +3627,7 @@ class Test_REST_API_Download_Proxy extends WP_UnitTestCase {
 
 	public function test_get_download_token_public_repo_with_client_label(): void {
 		$this->skip_if_fixture_absent();
+		$this->enable_lite_fixture();
 
 		add_filter( 'pre_http_request', [ $this, 'mock_http_build' ], 10, 3 );
 

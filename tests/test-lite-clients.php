@@ -492,8 +492,9 @@ class Test_Lite_Clients extends WP_UnitTestCase {
 				'private-with-uri' => $repo( 'private-with-uri', true, 'https://github.com/test/private-with-uri' ),
 				'private-add'      => $repo( 'private-add', true ),
 				'public-add'       => $repo( 'public-add', false ),
-				'public-grant'     => $repo( 'public-grant', false ),
-				'unset-private'    => $repo( 'unset-private', null ),
+				'public-grant'      => $repo( 'public-grant', false ),
+				'unset-private'     => $repo( 'unset-private', null ),
+				'unknown-with-uri'  => $repo( 'unknown-with-uri', null, 'https://github.com/test/unknown-with-uri' ),
 			]
 		);
 
@@ -508,6 +509,7 @@ class Test_Lite_Clients extends WP_UnitTestCase {
 		// slug is absent from the repo map or its repo object has no is_private.
 		$this->assertContains( 'unknown-add', $flagged );
 		$this->assertContains( 'unset-private', $flagged );
+		$this->assertContains( 'unknown-with-uri', $flagged );
 		// An existing grant stays revocable.
 		$this->assertContains( 'existing-slug', $flagged );
 		// Known-public packages never need a key.

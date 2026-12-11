@@ -149,7 +149,7 @@ class Test_GitHub_API_Parse extends WP_UnitTestCase {
 	public function test_parse_meta_response_uses_defaults_for_missing_fields(): void {
 		$response = new stdClass();
 		$result   = $this->api->parse_meta_response( $response );
-		$this->assertFalse( $result['private'] );
+		$this->assertNull( $result['private'] );
 		$this->assertSame( '', $result['last_updated'] );
 		$this->assertSame( '', $result['added'] );
 		$this->assertSame( 0, $result['watchers'] );

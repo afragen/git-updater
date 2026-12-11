@@ -476,9 +476,10 @@ class Lite_Clients {
 			}
 		}
 
-		// 2. Private repos with an Update URI header.
+		// 2. Private repos with an Update URI header. Unknown privacy is kept
+		// here too so a repo whose meta omitted the flag is not hidden.
 		foreach ( $gu_repos as $repo ) {
-			if ( ! empty( $repo->is_private )
+			if ( false !== ( $private_map[ $repo->slug ] ?? true )
 				&& empty( $repo->private_package )
 				&& ! empty( $repo->update_uri )
 			) {

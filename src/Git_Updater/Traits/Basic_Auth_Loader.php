@@ -201,6 +201,13 @@ trait Basic_Auth_Loader {
 	 * @return bool|string
 	 */
 	private function get_slug_for_credentials( $headers, $repos, $url, $options ) {
+		// A repo-scoped API object already knows which repo it is resolving.
+		// Prefer that over request input so a provided slug cannot steer the
+		// credential lookup to a different repo's per-slug token.
+		if ( isset( $this->type->slug ) && is_string( $this->type->slug ) && array_key_exists( $this->type->slug, $repos ) ) {
+			return $this->type->slug;
+		}
+
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended
 		$slug_raw = isset( $_REQUEST['slug'] ) ? wp_unslash( $_REQUEST['slug'] ) : false; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		// Some installers, like TGMPA, pass an array — check before sanitizing.
@@ -290,7 +297,8 @@ trait Basic_Auth_Loader {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing
 		$posted_api  = isset( $_POST['git_updater_api'] ) ? sanitize_text_field( wp_unslash( $_POST['git_updater_api'] ) ) : '';
 		$posted_repo = isset( $_POST['git_updater_repo'] ) ? basename( sanitize_text_field( wp_unslash( $_POST['git_updater_repo'] ) ) ) : '';
-		$type        = $posted_api
+		$type        = ! $slug
+			&& $posted_api
 			&& '' !== $posted_repo
 			&& str_contains( $url, $posted_repo )
 			&& $this->is_allowed_credential_host( $url, $posted_api )

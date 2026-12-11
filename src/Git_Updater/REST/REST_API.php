@@ -108,7 +108,7 @@ class REST_API {
 	 */
 	private function is_uncacheable_route( string $route ): bool {
 		return (bool) preg_match(
-			'#^/git-updater/v1/(update-api|plugins-api|themes-api|download-token/)#',
+			'#^/git-updater/v1/(?:update-api|plugins-api|themes-api|download-token/|repos(?:/|$)|flush-repo-cache(?:/|$)|reset-branch(?:/|$)|update-api-additions(?:/|$))#',
 			$route
 		);
 	}
@@ -216,7 +216,13 @@ class REST_API {
 			'signature' => [
 				'required'          => true,
 				'validate_callback' => function ( $value ) {
-					return preg_match( '/^[a-f0-9]{64}$/', $value );
+					return is_string( $value ) && (bool) preg_match( '/^[a-f0-9]{64}$/', $value );
+				},
+			],
+			'ctx'       => [
+				'default'           => '',
+				'validate_callback' => function ( $value ) {
+					return is_string( $value ) && strlen( $value ) <= 256;
 				},
 			],
 		];
@@ -677,10 +683,7 @@ class REST_API {
 
 		// A slug needs the signed proxy when it is private, has a per-slug token,
 		// is on a host that always requires auth, or is distributed via Lite.
-		$needs_proxy = true === $is_private
-			|| ! empty( $this->get_class_vars( 'API\API', 'options' )[ $slug ] )
-			|| in_array( $repo_api_data['git'], [ 'gitlab', 'gitea' ], true )
-			|| $this->has_uses_lite( $slug, $additions );
+		$needs_proxy = $this->needs_proxy( $slug, $is_private, (string) $repo_api_data['git'], $additions );
 
 		/*
 		 * Private repos are withheld from unauthenticated callers on every route,
@@ -728,7 +731,7 @@ class REST_API {
 				// A pre-signed redirect is a bearer URL; never hand one out while
 				// the repo's privacy is unknown.
 				$_REQUEST['override']           = true;
-				$repo_api_data['download_link'] = $api->get_release_asset_redirect( $repo_cache['release_asset'], true );
+				$repo_api_data['download_link'] = $api->get_release_asset_redirect( $repo_cache['release_asset'], true, false, $slug );
 			}
 		}
 
@@ -740,8 +743,18 @@ class REST_API {
 			if ( str_contains( $request->get_route(), 'update-api' ) ) {
 				$repo_api_data['download_link'] = rest_url( self::$namespace . '/download-token/' . rawurlencode( $slug ) );
 			} else {
+				$auth_context = $this->get_request_auth_context( $request, $slug );
+				$auth_type    = false === $is_private ? 'public' : $auth_context['type'];
+				$auth_hash    = 'public' === $auth_type ? '' : $auth_context['hash'];
+
 				// Main plugin continues to get the direct signed URL (12-hour default).
-				$repo_api_data['download_link'] = $this->sign_download_url( $slug );
+				$repo_api_data['download_link'] = $this->sign_download_url(
+					$slug,
+					43200,
+					(string) $repo_api_data['type'],
+					$auth_type,
+					$auth_hash
+				);
 			}
 		}
 
@@ -894,6 +907,25 @@ class REST_API {
 	}
 
 	/**
+	 * Whether a slug needs the signed download proxy.
+	 *
+	 * @param string                                $slug      Package slug.
+	 * @param bool|null                             $is_private Privacy state, or null when unknown.
+	 * @param string                                $git       Git host.
+	 * @param array<int, array<string, mixed>>|null $additions Pre-read Additions option.
+	 *
+	 * @return bool
+	 */
+	private function needs_proxy( string $slug, ?bool $is_private, string $git, ?array $additions = null ): bool {
+		$options = $this->get_class_vars( 'API\API', 'options' );
+
+		return true === $is_private
+			|| ! empty( $options[ $slug ] )
+			|| in_array( $git, [ 'gitlab', 'gitea' ], true )
+			|| $this->has_uses_lite( $slug, $additions );
+	}
+
+	/**
 	 * Whether the request presents a valid credential for the slug.
 	 *
 	 * Two independent credentials are accepted: the shared REST API key, or an
@@ -905,17 +937,90 @@ class REST_API {
 	 * @return bool
 	 */
 	private function request_is_authorized( WP_REST_Request $request, string $slug ): bool {
+		$context = $this->get_request_auth_context( $request, $slug );
+
+		return 'public' !== $context['type'];
+	}
+
+	/**
+	 * Resolve the credential context for a request.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @param string          $slug    Package slug.
+	 *
+	 * @return array{type: string, hash: string} Credential type and hash.
+	 */
+	private function get_request_auth_context( WP_REST_Request $request, string $slug ): array {
 		$key = $request->get_param( 'key' );
 		if ( ! empty( $key ) && hash_equals( (string) get_site_option( 'git_updater_api_key' ), (string) $key ) ) {
-			return true;
+			return [
+				'type' => 'api',
+				'hash' => hash( 'sha256', (string) $key ),
+			];
 		}
 
 		$provided = sanitize_text_field( $request->get_header( 'X-GU-Lite-Key' ) );
-		if ( '' === $provided ) {
+		if ( '' !== $provided ) {
+			$hash = hash( 'sha256', $provided );
+			if ( \Fragen\Git_Updater\Lite_Clients::is_approved_client_key( $slug, $hash ) ) {
+				return [
+					'type' => 'lite',
+					'hash' => $hash,
+				];
+			}
+		}
+
+		return [
+			'type' => 'public',
+			'hash' => '',
+		];
+	}
+
+	/**
+	 * Validate a signed URL's repo type and credential context.
+	 *
+	 * Legacy URLs without a context are accepted for backward compatibility.
+	 *
+	 * @param string              $slug         Package slug.
+	 * @param string              $context      Signed context, or '' for legacy.
+	 * @param array<string,mixed> $repo_api_data Resolved repo metadata.
+	 *
+	 * @return bool
+	 */
+	private function validate_download_context( string $slug, string $context, array $repo_api_data ): bool {
+		if ( '' === $context ) {
+			return true;
+		}
+
+		$parts = explode( ':', $context, 3 );
+		if ( 3 !== count( $parts ) ) {
 			return false;
 		}
 
-		return \Fragen\Git_Updater\Lite_Clients::is_approved_client_key( $slug, hash( 'sha256', $provided ) );
+		[ $repo_type, $auth_type, $auth_hash ] = $parts;
+		if ( (string) ( $repo_api_data['type'] ?? '' ) !== $repo_type ) {
+			return false;
+		}
+
+		if ( 'public' === $auth_type ) {
+			return '' === $auth_hash;
+		}
+
+		if ( 'api' === $auth_type ) {
+			$current_key = (string) get_site_option( 'git_updater_api_key' );
+			if ( '' === $current_key || ! preg_match( '/^[a-f0-9]{64}$/', $auth_hash ) ) {
+				return false;
+			}
+
+			return hash_equals( hash( 'sha256', $current_key ), $auth_hash );
+		}
+
+		if ( 'lite' === $auth_type ) {
+			return (bool) preg_match( '/^[a-f0-9]{64}$/', $auth_hash )
+				&& \Fragen\Git_Updater\Lite_Clients::is_approved_client_key( $slug, $auth_hash );
+		}
+
+		return false;
 	}
 
 	/**
@@ -948,14 +1053,25 @@ class REST_API {
 	/**
 	 * Generate a signed download URL for the proxy endpoint.
 	 *
-	 * @param string $slug          The package slug.
-	 * @param int    $ttl_seconds   Time-to-live in seconds. Default 43200 (12 hours).
+	 * @param string $slug        The package slug.
+	 * @param int    $ttl_seconds Time-to-live in seconds. Default 43200 (12 hours).
+	 * @param string $repo_type   Package type: plugin or theme.
+	 * @param string $auth_type   Credential type: public, api, or lite.
+	 * @param string $auth_hash   Credential hash; empty for public.
 	 *
 	 * @return string
 	 */
-	private function sign_download_url( string $slug, int $ttl_seconds = 43200 ): string {
+	private function sign_download_url( string $slug, int $ttl_seconds = 43200, string $repo_type = 'plugin', string $auth_type = 'public', string $auth_hash = '' ): string {
 		$expires   = time() + $ttl_seconds;
-		$payload   = $slug . '|' . $expires;
+		$context   = $repo_type . ':' . $auth_type . ':' . $auth_hash;
+		$payload   = (string) wp_json_encode(
+			[
+				'v'       => 2,
+				'slug'    => $slug,
+				'expires' => $expires,
+				'context' => $context,
+			]
+		);
 		$secret    = wp_salt( 'auth' );
 		$signature = hash_hmac( 'sha256', $payload, $secret );
 
@@ -963,6 +1079,7 @@ class REST_API {
 			[
 				'expires'   => $expires,
 				'signature' => $signature,
+				'ctx'       => $context,
 			],
 			rest_url( self::$namespace . '/download/' . rawurlencode( $slug ) )
 		);
@@ -974,14 +1091,25 @@ class REST_API {
 	 * @param string $slug      The package slug.
 	 * @param int    $expires   Unix timestamp when the signature expires.
 	 * @param string $signature The HMAC-SHA256 signature to verify.
+	 * @param string $context   Signed context, or '' for a legacy URL.
 	 *
 	 * @return bool
 	 */
-	private function verify_download_signature( string $slug, int $expires, string $signature ): bool {
+	private function verify_download_signature( string $slug, int $expires, string $signature, string $context = '' ): bool {
 		if ( $expires < time() ) {
 			return false;
 		}
-		$payload  = $slug . '|' . $expires;
+		$payload = (string) wp_json_encode(
+			[
+				'v'       => 2,
+				'slug'    => $slug,
+				'expires' => $expires,
+				'context' => $context,
+			]
+		);
+		if ( '' === $context ) {
+			$payload = $slug . '|' . $expires;
+		}
 		$secret   = wp_salt( 'auth' );
 		$expected = hash_hmac( 'sha256', $payload, $secret );
 
@@ -1011,6 +1139,29 @@ class REST_API {
 	}
 
 	/**
+	 * Redact query strings from a URL before logging it.
+	 *
+	 * Pre-signed release-asset URLs carry their credential in the query string.
+	 *
+	 * @param string $url URL to redact.
+	 *
+	 * @return string
+	 */
+	private function redact_url_for_log( string $url ): string {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+			return '[redacted-url]';
+		}
+
+		$redacted = ( $parts['scheme'] ?? 'https' ) . '://' . $parts['host'] . ( $parts['path'] ?? '' );
+		if ( isset( $parts['query'] ) ) {
+			$redacted .= '?[redacted]';
+		}
+
+		return $redacted;
+	}
+
+	/**
 	 * Generate a short-lived download token for git-updater-lite.
 	 *
 	 * @param WP_REST_Request $request REST API request with slug.
@@ -1025,6 +1176,14 @@ class REST_API {
 		$repo_api_data = $this->build_download_metadata( $slug );
 		if ( is_wp_error( $repo_api_data ) ) {
 			return $repo_api_data;
+		}
+
+		if ( empty( $repo_api_data['needs_proxy'] ) ) {
+			return new WP_Error(
+				'gu_no_proxy',
+				'Specified repo does not use the download proxy.',
+				[ 'status' => 403 ]
+			);
 		}
 
 		$is_private = $repo_api_data['is_private'] ?? null;
@@ -1061,7 +1220,17 @@ class REST_API {
 		}
 
 		// Generate and return short-lived signed URL (60 seconds for lite).
-		$signed_url = $this->sign_download_url( $slug, 60 );
+		$auth_context = $this->get_request_auth_context( $request, $slug );
+		$auth_type    = $is_private ? $auth_context['type'] : 'public';
+		$auth_hash    = 'public' === $auth_type ? '' : $auth_context['hash'];
+		$signed_url   = $this->sign_download_url(
+			$slug,
+			60,
+			(string) $repo_api_data['type'],
+			$auth_type,
+			$auth_hash
+		);
+
 		return rest_ensure_response( [ 'download_link' => $signed_url ] );
 	}
 
@@ -1083,8 +1252,24 @@ class REST_API {
 		$slug      = $request->get_param( 'slug' );
 		$expires   = (int) $request->get_param( 'expires' );
 		$signature = $request->get_param( 'signature' );
+		$ctx       = $request->get_param( 'ctx' );
 
-		if ( ! $this->verify_download_signature( $slug, $expires, $signature ) ) {
+		// A direct call (unit test or internal caller) has no route default.
+		// Treat it as the default public context; the signature still has to
+		// match, so a private API/Lite context cannot be replayed this way.
+		if ( null === $ctx ) {
+			$ctx = 'plugin:public:';
+		}
+
+		if ( ! is_string( $ctx ) || strlen( $ctx ) > 256 ) {
+			return new WP_Error(
+				'gu_invalid_signature',
+				'Download link has expired or is invalid.',
+				[ 'status' => 403 ]
+			);
+		}
+
+		if ( ! $this->verify_download_signature( $slug, $expires, $signature, $ctx ) ) {
 			return new WP_Error(
 				'gu_invalid_signature',
 				'Download link has expired or is invalid.',
@@ -1113,6 +1298,14 @@ class REST_API {
 				return new WP_Error(
 					'gu_private_package',
 					'Specified repo is not shared.',
+					[ 'status' => 403 ]
+				);
+			}
+
+			if ( ! $this->validate_download_context( $slug, $ctx, $repo_api_data ) ) {
+				return new WP_Error(
+					'gu_invalid_signature',
+					'Download link has expired or is invalid.',
 					[ 'status' => 403 ]
 				);
 			}
@@ -1147,7 +1340,7 @@ class REST_API {
 					sprintf(
 						'git-updater proxy_download: upstream fetch failed for slug=%s, url=%s, error=%s',
 						$slug,
-						$download_url,
+						$this->redact_url_for_log( $download_url ),
 						$upstream->get_error_message()
 					)
 				);
@@ -1165,7 +1358,7 @@ class REST_API {
 						'git-updater proxy_download: upstream returned HTTP %d for slug=%s, url=%s',
 						$status_code,
 						$slug,
-						$download_url
+						$this->redact_url_for_log( $download_url )
 					)
 				);
 				return new WP_Error(
@@ -1299,6 +1492,8 @@ class REST_API {
 		}
 
 		$download_link = $repo_data->download_link ?? '';
+		$is_private    = $repo_data->is_private ?? null;
+		$needs_proxy   = $this->needs_proxy( $slug, $is_private, (string) $repo_data->git, $additions );
 		$api           = Singleton::get_instance( 'Fragen\Git_Updater\API\API', $this );
 
 		// Override download_link for release assets.
@@ -1329,7 +1524,7 @@ class REST_API {
 			&& ! empty( $repo_cache['release_asset'] )
 			&& 'bitbucket' !== $repo_data->git
 		) {
-			$download_link = $api->get_release_asset_redirect( $repo_cache['release_asset'], true, true );
+			$download_link = $api->get_release_asset_redirect( $repo_cache['release_asset'], true, true, $slug );
 			$build_auth    = false; // Pre-signed redirect URL — no auth headers.
 		}
 
@@ -1344,10 +1539,12 @@ class REST_API {
 
 		$result = [
 			'download_link' => $download_link,
+			'type'          => $repo_data->type,
+			'needs_proxy'   => $needs_proxy,
 			// Surface privacy so callers with request context can gate on it
 			// without a second remote fetch. Null means the host meta did not
 			// report a privacy flag.
-			'is_private'    => $repo_data->is_private ?? null,
+			'is_private'    => $is_private,
 		];
 
 		if ( ! empty( $auth_header['headers'] ) ) {

@@ -35,7 +35,14 @@ class REST_API_Testable_Download extends REST_API {
 			if ( is_wp_error( $this->mock_metadata ) ) {
 				return $this->mock_metadata;
 			}
-			return array_merge( [ 'is_private' => false ], $this->mock_metadata );
+			return array_merge(
+				[
+					'is_private'  => false,
+					'type'        => 'plugin',
+					'needs_proxy' => true,
+				],
+				$this->mock_metadata
+			);
 		}
 		return parent::build_download_metadata( $slug );
 	}
@@ -82,6 +89,7 @@ class Test_REST_Download_Proxy extends GU_Test_Case {
 		$this->assertStringContainsString( rawurlencode( '/git-updater/v1/download/' . self::SLUG ), $url );
 		$this->assertStringContainsString( 'expires=', $url );
 		$this->assertStringContainsString( 'signature=', $url );
+		$this->assertStringContainsString( 'ctx=', $url );
 	}
 
 	public function test_sign_download_url_expires_in_future(): void {
@@ -173,6 +181,185 @@ class Test_REST_Download_Proxy extends GU_Test_Case {
 		$this->assertNotSame(
 			$this->generate_signature( self::SLUG, time() + 100 ),
 			$this->generate_signature( self::SLUG, time() + 200 )
+		);
+	}
+
+	public function test_sign_download_url_includes_public_context(): void {
+		$params = $this->parse_signed_url( $this->call_sign_download_url( self::SLUG ) );
+
+		$this->assertSame( 'plugin:public:', $params['ctx'] );
+	}
+
+	public function test_validate_download_context_accepts_matching_public_context(): void {
+		$method = new ReflectionMethod( REST_API::class, 'validate_download_context' );
+		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
+
+		$this->assertTrue(
+			$method->invoke( $this->rest, self::SLUG, 'plugin:public:', [ 'type' => 'plugin' ] )
+		);
+	}
+
+	public function test_validate_download_context_rejects_type_mismatch(): void {
+		$method = new ReflectionMethod( REST_API::class, 'validate_download_context' );
+		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
+
+		$this->assertFalse(
+			$method->invoke( $this->rest, self::SLUG, 'theme:public:', [ 'type' => 'plugin' ] )
+		);
+	}
+
+	public function test_validate_download_context_rejects_malformed_context(): void {
+		$method = new ReflectionMethod( REST_API::class, 'validate_download_context' );
+		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
+
+		$this->assertFalse(
+			$method->invoke( $this->rest, self::SLUG, 'plugin:public', [ 'type' => 'plugin' ] )
+		);
+		$this->assertFalse(
+			$method->invoke( $this->rest, self::SLUG, 'plugin:public:abc', [ 'type' => 'plugin' ] )
+		);
+	}
+
+	public function test_validate_download_context_binds_api_key(): void {
+		$key    = 'test-validate-context-key';
+		$method = new ReflectionMethod( REST_API::class, 'validate_download_context' );
+		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
+		update_site_option( 'git_updater_api_key', $key );
+
+		$current = 'plugin:api:' . hash( 'sha256', $key );
+		$stale   = 'plugin:api:' . hash( 'sha256', 'different-key' );
+
+		$this->assertTrue(
+			$method->invoke( $this->rest, self::SLUG, $current, [ 'type' => 'plugin' ] )
+		);
+		$this->assertFalse(
+			$method->invoke( $this->rest, self::SLUG, $stale, [ 'type' => 'plugin' ] )
+		);
+
+		delete_site_option( 'git_updater_api_key' );
+	}
+
+	public function test_proxy_rejects_type_mismatch(): void {
+		$this->rest->mock_metadata = [
+			'is_private'  => false,
+			'type'        => 'plugin',
+			'needs_proxy' => true,
+		];
+
+		$expires   = time() + 300;
+		$context   = 'theme:public:';
+		$signature = $this->generate_signature( self::SLUG, $expires, $context );
+
+		$result = $this->rest->proxy_download(
+			$this->make_download_request( self::SLUG, $expires, $signature, $context )
+		);
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'gu_invalid_signature', $result->get_error_code() );
+	}
+
+	public function test_proxy_rejects_api_context_after_key_rotation(): void {
+		$original = get_site_option( 'git_updater_api_key' );
+
+		$expires   = time() + 300;
+		$context   = 'plugin:api:' . hash( 'sha256', 'old-key' );
+		$signature = $this->generate_signature( self::SLUG, $expires, $context );
+
+		$this->rest->mock_metadata = [
+			'is_private'  => true,
+			'type'        => 'plugin',
+			'needs_proxy' => true,
+		];
+		update_site_option( 'git_updater_api_key', 'new-key' );
+
+		$result = $this->rest->proxy_download(
+			$this->make_download_request( self::SLUG, $expires, $signature, $context )
+		);
+
+		update_site_option( 'git_updater_api_key', $original );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'gu_invalid_signature', $result->get_error_code() );
+	}
+
+	public function test_validate_download_context_accepts_legacy_empty_context(): void {
+		$method = new ReflectionMethod( REST_API::class, 'validate_download_context' );
+		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
+
+		$this->assertTrue(
+			$method->invoke( $this->rest, self::SLUG, '', [ 'type' => 'plugin' ] )
+		);
+	}
+
+	public function test_validate_download_context_rejects_api_without_current_key(): void {
+		$method = new ReflectionMethod( REST_API::class, 'validate_download_context' );
+		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
+		delete_site_option( 'git_updater_api_key' );
+
+		$this->assertFalse(
+			$method->invoke( $this->rest, self::SLUG, 'plugin:api:' . str_repeat( 'a', 64 ), [ 'type' => 'plugin' ] )
+		);
+		$this->assertFalse(
+			$method->invoke( $this->rest, self::SLUG, 'plugin:api:not-hex', [ 'type' => 'plugin' ] )
+		);
+	}
+
+	public function test_validate_download_context_binds_lite_key(): void {
+		$method = new ReflectionMethod( REST_API::class, 'validate_download_context' );
+		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
+		add_filter( 'git_updater_lite_client_key', fn() => 'lite-key' );
+
+		$context = 'plugin:lite:' . hash( 'sha256', 'lite-key' );
+
+		$this->assertTrue(
+			$method->invoke( $this->rest, self::SLUG, $context, [ 'type' => 'plugin' ] )
+		);
+
+		remove_all_filters( 'git_updater_lite_client_key' );
+	}
+
+	public function test_validate_download_context_rejects_unknown_auth_type(): void {
+		$method = new ReflectionMethod( REST_API::class, 'validate_download_context' );
+		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
+
+		$this->assertFalse(
+			$method->invoke( $this->rest, self::SLUG, 'plugin:oauth:' . str_repeat( 'a', 64 ), [ 'type' => 'plugin' ] )
+		);
+	}
+
+	public function test_proxy_rejects_non_string_context(): void {
+		$request = new WP_REST_Request( 'GET', '/git-updater/v1/download/' . self::SLUG );
+		$request->set_param( 'slug', self::SLUG );
+		$request->set_param( 'expires', time() + 300 );
+		$request->set_param( 'signature', str_repeat( 'a', 64 ) );
+		$request->set_param( 'ctx', [ 'x' ] );
+
+		$result = $this->rest->proxy_download( $request );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'gu_invalid_signature', $result->get_error_code() );
+	}
+
+	public function test_redact_url_for_log_strips_query(): void {
+		$method = new ReflectionMethod( REST_API::class, 'redact_url_for_log' );
+		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
+
+		$url = 'https://s3.amazonaws.com/bucket/file.zip?X-Amz-Signature=abc&X-Amz-Credential=def';
+
+		$this->assertSame(
+			'https://s3.amazonaws.com/bucket/file.zip?[redacted]',
+			$method->invoke( $this->rest, $url )
+		);
+	}
+
+	public function test_redact_url_for_log_handles_invalid_url(): void {
+		$method = new ReflectionMethod( REST_API::class, 'redact_url_for_log' );
+		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
+
+		$this->assertSame( '[redacted-url]', $method->invoke( $this->rest, '' ) );
+		$this->assertSame(
+			'https://example.com/file.zip',
+			$method->invoke( $this->rest, 'https://example.com/file.zip' )
 		);
 	}
 
@@ -592,24 +779,34 @@ class Test_REST_Download_Proxy extends GU_Test_Case {
 	private function call_sign_download_url( string $slug, int $ttl = 43200 ): string {
 		$method = new ReflectionMethod( REST_API::class, 'sign_download_url' );
 		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
-		return $method->invoke( $this->rest, $slug, $ttl );
+		return $method->invoke( $this->rest, $slug, $ttl, 'plugin', 'public', '' );
 	}
 
-	private function call_verify( string $slug, int $expires, string $signature ): bool {
+	private function call_verify( string $slug, int $expires, string $signature, string $context = 'plugin:public:' ): bool {
 		$method = new ReflectionMethod( REST_API::class, 'verify_download_signature' );
 		PHP_VERSION_ID < 80100 && $method->setAccessible( true );
-		return $method->invoke( $this->rest, $slug, $expires, $signature );
+		return $method->invoke( $this->rest, $slug, $expires, $signature, $context );
 	}
 
-	private function generate_signature( string $slug, int $expires ): string {
-		return hash_hmac( 'sha256', $slug . '|' . $expires, wp_salt( 'auth' ) );
+	private function generate_signature( string $slug, int $expires, string $context = 'plugin:public:' ): string {
+		$payload = (string) wp_json_encode(
+			[
+				'v'       => 2,
+				'slug'    => $slug,
+				'expires' => $expires,
+				'context' => $context,
+			]
+		);
+
+		return hash_hmac( 'sha256', $payload, wp_salt( 'auth' ) );
 	}
 
-	private function make_download_request( string $slug, int $expires, string $signature ): WP_REST_Request {
+	private function make_download_request( string $slug, int $expires, string $signature, string $context = 'plugin:public:' ): WP_REST_Request {
 		$request = new WP_REST_Request( 'GET', '/git-updater/v1/download/' . $slug );
 		$request->set_param( 'slug', $slug );
 		$request->set_param( 'expires', $expires );
 		$request->set_param( 'signature', $signature );
+		$request->set_param( 'ctx', $context );
 		return $request;
 	}
 
