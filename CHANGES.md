@@ -1,4 +1,6 @@
 #### [unreleased]
+
+#### 15.0.2 / 2026-12-12
 * security: bind signed proxy URLs to repo type and credential context — `sign_download_url()` now signs a v2 JSON payload and adds `ctx=repo_type:auth_type:auth_hash`; `proxy_download()` rejects a context whose repo type does not match or whose API key/Lite grant no longer validates. Public URLs remain valid for their signed TTL across privacy changes; private URLs are invalidated by API key rotation or Lite grant revocation. `download-token` now returns 403 `gu_no_proxy` for slugs that do not need the proxy, `ctx` is length-validated, and an array `signature` returns 400 instead of a PHP 8 `TypeError`
 * security: report an absent privacy flag as unknown — the GitHub meta parser leaves `private` null instead of coercing it to `false`, so core's fail-closed gate treats a degraded response as unknown rather than public
 * fix: cache release-asset redirects under the explicit slug and reset the shared `$redirect` per call, so a base-singleton call cannot write the reserved `ghu` row
