@@ -367,7 +367,7 @@ class GitHub_API extends API implements API_Interface {
 		array_walk(
 			$response,
 			function ( $e ) use ( &$arr ) {
-				$arr['private']      = $e->private ?? false;
+				$arr['private']      = property_exists( $e, 'private' ) ? (bool) $e->private : null;
 				$arr['last_updated'] = $e->pushed_at ?? '';
 				$arr['added']        = $e->created_at ?? '';
 				$arr['watchers']     = $e->watchers ?? 0;

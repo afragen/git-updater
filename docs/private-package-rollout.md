@@ -26,9 +26,16 @@ affected site may not be able to pull down its own fix.
 | Lite **3.2.x** | Sends `X-GU-Lite-Key` only after a 403. The server lists it as pending until approved. |
 | Lite **< 3.2.0** | Sends no key (only the removed `X-GU-Site-Domain` header). Use the provisioned-key shim below. No server-side settings can authorize it safely on its own. |
 
+**Unknown privacy fails closed.** If the host meta request fails or a host add-on omits the
+privacy flag, a package that would use the signed proxy is treated as private until the flag
+can be fetched. Updates may be temporarily blocked, but a private package is never served to
+an unauthenticated caller.
+
 A pending entry appearing on the **Lite Clients** tab is the signal that a caller has a
 usable client and has requested a private package. A site that never appears there is either
-public-only or still running a client that cannot identify itself.
+public-only or still running a client that cannot identify itself. If unauthenticated requests
+fill the pending list, use **Reject all pending** to clear it; genuine clients re-register on
+their next request.
 
 ## Recommended order
 
@@ -41,9 +48,11 @@ public-only or still running a client that cannot identify itself.
    approved even though its first private request is a 403.
 4. **Deploy the shim to legacy clients** that cannot update Lite (below). Provision one key
    per site.
-5. **Approve clients.** Approve each pending key once per package on the **Lite Clients**
-   tab, or pre-approve headlessly with the server-side `git_updater_lite_client_key` filter.
-   Only private packages are listed; public packages never need a key.
+5. **Approve clients.** Verify the full SHA-256 fingerprint shown on the **Lite Clients** tab
+   against the fingerprint shown on the client's Dashboard → Updates screen, then approve each
+   pending key once per package. Alternatively, pre-approve headlessly with the server-side
+   `git_updater_lite_client_key` filter. Only private packages are listed; public packages never
+   need a key.
 6. **Verify and monitor.** Confirm private updates work for approved clients; watch 403s and
    new pending entries for a defined period.
 
