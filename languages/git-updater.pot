@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-11T05:42:19+00:00\n"
-"Project-Id-Version: Git Updater 15.0.1.1\n"
+"POT-Creation-Date: 2026-12-12T18:32:02+00:00\n"
+"Project-Id-Version: Git Updater 15.0.2\n"
 "Report-Msgid-Bugs-To: https://github.com/afragen/git-updater/issues\n"
 "X-Domain: git-updater\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -280,7 +280,7 @@ msgstr ""
 msgid "Zipfile install requires an https URL from an allowed git host."
 msgstr ""
 
-#: src/Git_Updater/Base.php:768
+#: src/Git_Updater/Base.php:769
 msgid "Updates via Git Updater"
 msgstr ""
 
