@@ -22,7 +22,6 @@ class ComposerStaticInita27e6a3df8c435e2b136f961f0442be2
         ),
         'F' =>
         array (
-            'Fragen\\WP_Readme_Parser\\' => 24,
             'Fragen\\Git_Updater\\' => 19,
         ),
         'D' =>
@@ -49,10 +48,6 @@ class ComposerStaticInita27e6a3df8c435e2b136f961f0442be2
         array (
             0 => __DIR__ . '/..' . '/mcaskill/composer-exclude-files/src',
         ),
-        'Fragen\\WP_Readme_Parser\\' =>
-        array (
-            0 => __DIR__ . '/..' . '/afragen/wp-readme-parser/src',
-        ),
         'Fragen\\Git_Updater\\' =>
         array (
             0 => __DIR__ . '/../..' . '/src/Git_Updater',
@@ -67,19 +62,15 @@ class ComposerStaticInita27e6a3df8c435e2b136f961f0442be2
         ),
     );
 
-    public static $prefixesPsr0 = array (
-        'P' =>
-        array (
-            'Parsedown' =>
-            array (
-                0 => __DIR__ . '/..' . '/erusev/parsedown',
-            ),
-        ),
-    );
-
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
+        'Fragen\\Git_Updater\\Vendor\\Fragen\\WP_Readme_Parser\\Adapters\\NativeHtmlSanitizerAdapter' => __DIR__ . '/../..' . '/vendor-prefixed/afragen/wp-readme-parser/src/Adapters/NativeHtmlSanitizerAdapter.php',
+        'Fragen\\Git_Updater\\Vendor\\Fragen\\WP_Readme_Parser\\Adapters\\ParsedownAdapter' => __DIR__ . '/../..' . '/vendor-prefixed/afragen/wp-readme-parser/src/Adapters/ParsedownAdapter.php',
+        'Fragen\\Git_Updater\\Vendor\\Fragen\\WP_Readme_Parser\\Contracts\\HtmlSanitizerInterface' => __DIR__ . '/../..' . '/vendor-prefixed/afragen/wp-readme-parser/src/Contracts/HtmlSanitizerInterface.php',
+        'Fragen\\Git_Updater\\Vendor\\Fragen\\WP_Readme_Parser\\Contracts\\MarkdownConverterInterface' => __DIR__ . '/../..' . '/vendor-prefixed/afragen/wp-readme-parser/src/Contracts/MarkdownConverterInterface.php',
+        'Fragen\\Git_Updater\\Vendor\\Fragen\\WP_Readme_Parser\\Parser' => __DIR__ . '/../..' . '/vendor-prefixed/afragen/wp-readme-parser/src/Parser.php',
         'Fragen\\Singleton' => __DIR__ . '/..' . '/afragen/singleton/Singleton.php',
+        'Fragen_Git_Updater_Parsedown' => __DIR__ . '/../..' . '/vendor-prefixed/erusev/parsedown/Fragen/Git_Updater/Vendor/Parsedown.php',
         'PHPCSUtils\\AbstractSniffs\\AbstractArrayDeclarationSniff' => __DIR__ . '/..' . '/phpcsstandards/phpcsutils/PHPCSUtils/AbstractSniffs/AbstractArrayDeclarationSniff.php',
         'PHPCSUtils\\BackCompat\\BCFile' => __DIR__ . '/..' . '/phpcsstandards/phpcsutils/PHPCSUtils/BackCompat/BCFile.php',
         'PHPCSUtils\\BackCompat\\BCTokens' => __DIR__ . '/..' . '/phpcsstandards/phpcsutils/PHPCSUtils/BackCompat/BCTokens.php',
@@ -769,7 +760,6 @@ class ComposerStaticInita27e6a3df8c435e2b136f961f0442be2
         return \Closure::bind(function () use ($loader) {
             $loader->prefixLengthsPsr4 = ComposerStaticInita27e6a3df8c435e2b136f961f0442be2::$prefixLengthsPsr4;
             $loader->prefixDirsPsr4 = ComposerStaticInita27e6a3df8c435e2b136f961f0442be2::$prefixDirsPsr4;
-            $loader->prefixesPsr0 = ComposerStaticInita27e6a3df8c435e2b136f961f0442be2::$prefixesPsr0;
             $loader->classMap = ComposerStaticInita27e6a3df8c435e2b136f961f0442be2::$classMap;
 
         }, null, ClassLoader::class);

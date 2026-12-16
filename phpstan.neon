@@ -11,4 +11,5 @@ parameters:
         - git-updater.php
     excludePaths:
         - '*/vendor/*'
+        - '*/vendor-prefixed/*'
         - '*/tests/*'

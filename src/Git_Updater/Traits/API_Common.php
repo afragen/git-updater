@@ -11,7 +11,7 @@
 namespace Fragen\Git_Updater\Traits;
 
 use Fragen\Git_Updater\Readme_Parser;
-use Parsedown;
+use Fragen_Git_Updater_Parsedown as Parsedown;
 use stdClass;
 
 /**

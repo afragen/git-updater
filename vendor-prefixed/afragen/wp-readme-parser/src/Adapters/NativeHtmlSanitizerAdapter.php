@@ -9,13 +9,13 @@ declare(strict_types=1);
  * @link      https://github.com/afragen/wp-readme-parser
  */
 
-namespace Fragen\WP_Readme_Parser\Adapters;
+namespace Fragen\Git_Updater\Vendor\Fragen\WP_Readme_Parser\Adapters;
 
 use DOMDocument;
 use DOMElement;
 use DOMNode;
 use DOMText;
-use Fragen\WP_Readme_Parser\Contracts\HtmlSanitizerInterface;
+use Fragen\Git_Updater\Vendor\Fragen\WP_Readme_Parser\Contracts\HtmlSanitizerInterface;
 
 /**
  * HTML sanitizer implemented with PHP's native DOMDocument.

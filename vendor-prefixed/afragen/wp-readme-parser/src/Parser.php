@@ -9,12 +9,12 @@ declare(strict_types=1);
  * @link      https://github.com/afragen/wp-readme-parser
  */
 
-namespace Fragen\WP_Readme_Parser;
+namespace Fragen\Git_Updater\Vendor\Fragen\WP_Readme_Parser;
 
-use Fragen\WP_Readme_Parser\Adapters\NativeHtmlSanitizerAdapter;
-use Fragen\WP_Readme_Parser\Adapters\ParsedownAdapter;
-use Fragen\WP_Readme_Parser\Contracts\HtmlSanitizerInterface;
-use Fragen\WP_Readme_Parser\Contracts\MarkdownConverterInterface;
+use Fragen\Git_Updater\Vendor\Fragen\WP_Readme_Parser\Adapters\NativeHtmlSanitizerAdapter;
+use Fragen\Git_Updater\Vendor\Fragen\WP_Readme_Parser\Adapters\ParsedownAdapter;
+use Fragen\Git_Updater\Vendor\Fragen\WP_Readme_Parser\Contracts\HtmlSanitizerInterface;
+use Fragen\Git_Updater\Vendor\Fragen\WP_Readme_Parser\Contracts\MarkdownConverterInterface;
 
 /**
  * WordPress.org Plugin Readme Parser.
@@ -166,7 +166,7 @@ class Parser
     /**
      * @param string $input A file path, URL, or the raw contents of a readme.
      * @param HtmlSanitizerInterface|null $sanitizer Custom HTML sanitizer; defaults to the Symfony adapter.
-     * @param MarkdownConverterInterface|null $markdown Custom Markdown converter; defaults to the Parsedown adapter.
+     * @param MarkdownConverterInterface|null $markdown Custom Markdown converter; defaults to the Fragen_Git_Updater_Parsedown adapter.
      */
     public function __construct(
         string $input = '',

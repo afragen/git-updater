@@ -10,8 +10,9 @@ vendor/
 !vendor/autoload.php
 !vendor/composer
 !vendor/afragen
-!vendor/erusev
 !vendor/freemius
+# Strauss dev-only aliases for prefixed packages; must not ship.
+vendor/composer/autoload_aliases.php
 
 node_modules/
 package-lock.json
@@ -23,3 +24,6 @@ coverage/
 .opossum-home/
 docker/
 compose.yaml
+
+# Strauss (see composer.json scripts).
+bin/strauss.phar
