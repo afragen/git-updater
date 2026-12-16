@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'afragen/git-updater',
-        'pretty_version' => 'dev-develop',
-        'version' => 'dev-develop',
-        'reference' => '2ba4760dcc0f95460d4974451314b48c48a4ebb9',
+        'pretty_version' => 'dev-master',
+        'version' => 'dev-master',
+        'reference' => '54d475af7f7804972325b49f9f5ce34d2fe06721',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'afragen/git-updater' => array(
-            'pretty_version' => 'dev-develop',
-            'version' => 'dev-develop',
-            'reference' => '2ba4760dcc0f95460d4974451314b48c48a4ebb9',
+            'pretty_version' => 'dev-master',
+            'version' => 'dev-master',
+            'reference' => '54d475af7f7804972325b49f9f5ce34d2fe06721',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

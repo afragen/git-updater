@@ -9,7 +9,7 @@ declare(strict_types=1);
  * @link      https://github.com/afragen/wp-readme-parser
  */
 
-namespace Fragen\WP_Readme_Parser\Contracts;
+namespace Fragen\Git_Updater\Vendor\Fragen\WP_Readme_Parser\Contracts;
 
 /**
  * Contract for converting a Markdown string to HTML.

@@ -13,7 +13,7 @@
 #
 #
 
-class Parsedown
+class Fragen_Git_Updater_Parsedown
 {
     # ~
 

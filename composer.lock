@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "609d1870eb0930875c5ebf590b7107fe",
+    "content-hash": "bbedcec3a896912fa0dda9583c326fc6",
     "packages": [
         {
             "name": "afragen/singleton",

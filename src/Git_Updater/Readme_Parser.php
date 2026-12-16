@@ -11,7 +11,7 @@
 
 namespace Fragen\Git_Updater;
 
-use Fragen\WP_Readme_Parser\Parser;
+use Fragen\Git_Updater\Vendor\Fragen\WP_Readme_Parser\Parser;
 use Fragen\Git_Updater\Traits\GU_Trait;
 
 /*
