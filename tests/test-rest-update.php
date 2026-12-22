@@ -1051,6 +1051,48 @@ class Test_Rest_Update_Full_Path extends GU_Test_Case {
 		$this->assertEmpty( $current_branch );
 	}
 
+	public function test_process_request_branch_update_targets_branch_head_not_cached_newest_tag(): void {
+		$this->skip_if_plugin_absent();
+		$this->use_full_http_mock();
+		$this->seed_repo_cache(
+			self::PLUGIN_SLUG,
+			[
+				'repo_headers'   => [ 'Version' => '1.0.0' ],
+				'tags'           => [ '1.0.0' ],
+				'newest_tag'     => '1.0.0',
+				'ran'            => [],
+				'current_branch' => 'main',
+			]
+		);
+
+		$_REQUEST = [
+			'key'      => 'test-full-path-key',
+			'plugin'   => self::PLUGIN_SLUG,
+			'branch'   => 'main',
+			'override' => '1',
+		];
+
+		$spy = new class extends Rest_Update {
+			public $package = '';
+			public function update_plugin( $slug, $tag = 'master' ) {
+				$plugin = Singleton::get_instance( 'Fragen\Git_Updater\Plugin', $this )->get_plugin_configs()[ $slug ];
+				// The plugin fixture is a ReleaseAsset repo; force the source path
+				// so this exercises the primary-branch vs newest-tag decision.
+				$type                = clone $plugin;
+				$type->release_asset = false;
+				$api                 = Singleton::get_instance( 'Fragen\Git_Updater\API\API', $this )->get_repo_api( $type->git, $type );
+				$this->package       = $api->construct_download_link( $tag );
+			}
+			public function update_theme( $slug, $tag = 'master' ) {}
+		};
+
+		$this->assert_wp_die_thrown( fn() => $spy->process_request( null ) );
+
+		$this->assertStringContainsString( '/zipball/main', $spy->package );
+		$this->assertStringNotContainsString( '/zipball/1.0.0', $spy->package );
+		$this->assertStringNotContainsString( '/zipball/2.0.0', $spy->package );
+	}
+
 	public function test_process_request_refreshes_cache_before_updating(): void {
 		$this->skip_if_plugin_absent();
 		$this->use_full_http_mock();

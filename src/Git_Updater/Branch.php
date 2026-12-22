@@ -49,6 +49,13 @@ class Branch {
 	protected $tag;
 
 	/**
+	 * Slugs already refreshed during this request (branch switches).
+	 *
+	 * @var array<string, bool>
+	 */
+	private static $refreshed_branches = [];
+
+	/**
 	 * Constructor.
 	 */
 	public function __construct() {
@@ -84,8 +91,13 @@ class Branch {
 	public function set_rollback_transient( $type, $repo ) {
 		$repo_api = Singleton::get_instance( 'API\API', $this )->get_repo_api( $repo->git, $repo );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$this->tag     = isset( $_GET['rollback'] ) ? sanitize_text_field( wp_unslash( $_GET['rollback'] ) ) : false;
-		$slug          = 'plugin' === $type ? $repo->file : $repo->slug;
+		$this->tag = isset( $_GET['rollback'] ) ? sanitize_text_field( wp_unslash( $_GET['rollback'] ) ) : false;
+		$slug      = 'plugin' === $type ? $repo->file : $repo->slug;
+
+		if ( $this->is_branch_target( $repo, $this->tag ) ) {
+			$this->refresh_branch_cache( $repo );
+		}
+
 		$download_link = $repo_api->construct_download_link( $this->tag );
 
 		/**
@@ -117,6 +129,51 @@ class Branch {
 		}
 
 		return $rollback;
+	}
+
+	/**
+	 * Reset the per-request branch refresh guard.
+	 *
+	 * @return void
+	 */
+	public static function reset_refreshed_branches(): void {
+		self::$refreshed_branches = [];
+	}
+
+	/**
+	 * Whether a rollback target is a branch rather than a tag.
+	 *
+	 * @param stdClass    $repo Repository object.
+	 * @param string|bool $tag  Rollback target.
+	 *
+	 * @return bool
+	 */
+	private function is_branch_target( $repo, $tag ): bool {
+		if ( ! is_string( $tag ) || '' === $tag ) {
+			return false;
+		}
+		if ( isset( $repo->primary_branch ) && $tag === $repo->primary_branch ) {
+			return true;
+		}
+
+		return is_array( $repo->branches ?? null ) && array_key_exists( $tag, $repo->branches );
+	}
+
+	/**
+	 * Synchronously refresh a repository's cache before a branch switch.
+	 *
+	 * @param stdClass $repo Repository object.
+	 *
+	 * @return void
+	 */
+	private function refresh_branch_cache( $repo ): void {
+		$slug = $repo->slug ?? '';
+		if ( '' === $slug || isset( self::$refreshed_branches[ $slug ] ) ) {
+			return;
+		}
+		self::$refreshed_branches[ $slug ] = true;
+
+		Singleton::get_instance( 'Fragen\Git_Updater\Base', $this )->refresh_repo( $repo, true );
 	}
 
 	/**

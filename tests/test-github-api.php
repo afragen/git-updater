@@ -551,6 +551,19 @@ class Test_GitHub_API_Links extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'feature-branch', $link );
 	}
 
+	public function test_construct_download_link_uses_explicit_primary_branch_over_newest_tag(): void {
+		$this->type->branch         = 'main';
+		$this->type->primary_branch = 'main';
+		$this->type->branches       = [ 'main' => [] ];
+		$this->type->tags           = [ '1.0.0' => 'https://example.com/zipball/1.0.0' ];
+		$this->type->newest_tag     = '1.0.0';
+
+		$link = $this->api->construct_download_link( 'main' );
+
+		$this->assertStringContainsString( '/zipball/main', $link );
+		$this->assertStringNotContainsString( '/zipball/1.0.0', $link );
+	}
+
 	public function test_construct_download_link_contains_owner_and_slug(): void {
 		$link = $this->api->construct_download_link();
 		$this->assertStringContainsString( 'test-owner', $link );

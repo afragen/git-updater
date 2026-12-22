@@ -108,7 +108,7 @@ class REST_API {
 	 */
 	private function is_uncacheable_route( string $route ): bool {
 		return (bool) preg_match(
-			'#^/git-updater/v1/(?:update-api|plugins-api|themes-api|download-token/|repos(?:/|$)|flush-repo-cache(?:/|$)|reset-branch(?:/|$)|update-api-additions(?:/|$))#',
+			'#^/(?:git-updater|github-updater)/v1/(?:update(?:/|$)|update-api|plugins-api|themes-api|download-token/|repos(?:/|$)|flush-repo-cache(?:/|$)|reset-branch(?:/|$)|update-api-additions(?:/|$))#',
 			$route
 		);
 	}

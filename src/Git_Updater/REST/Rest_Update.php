@@ -455,6 +455,7 @@ class Rest_Update {
 	 * @return void
 	 */
 	public function log_exit( $response, $code ) {
+		nocache_headers();
 		$json_encode_flags = 128 | 64;
 
 		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {

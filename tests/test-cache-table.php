@@ -188,6 +188,18 @@ class Test_Cache_Table extends WP_UnitTestCase {
 		$this->assertSame( 'develop', $this->table->get_repo( 'plugin-a', 'current_branch' ) );
 	}
 
+	public function test_delete_repo_api_data_resets_not_null_timeout_columns(): void {
+		$timeout = strtotime( '+12 hours' );
+		$this->table->add_entry( 'plugin-a', 'tags', [ '1.0.0' ], $timeout );
+		$this->table->set_error_cache( 'plugin-a', [ 'http_code' => 404 ], 300 );
+
+		$this->assertTrue( $this->table->delete_repo_api_data( 'plugin-a' ) );
+
+		$this->assertSame( 0, (int) $this->table->get_repo( 'plugin-a', 'timeout' ) );
+		$this->assertSame( 0, (int) $this->table->get_repo( 'plugin-a', 'error_timeout' ) );
+		$this->assertSame( 0, $this->table->get_repo_timeout( 'plugin-a' ) );
+	}
+
 	public function test_delete_repo_api_data_unknown_slug_is_noop(): void {
 		// A no-op UPDATE (0 rows) returns true, consistent with other table methods.
 		$this->assertTrue( $this->table->delete_repo_api_data( 'no-such-slug' ) );

@@ -378,8 +378,13 @@ trait GU_Trait {
 		$timeout = (int) ( $table->get_repo( $slug, 'timeout' ) ?? 0 );
 
 		if ( version_compare( $remote_headers['Version'], $old_version, '==' ) ) {
-			// Only extend the timeout when the prior fetch cycle completed.
-			if ( $this->is_fetch_complete( $slug ) ) {
+			// Only extend the timeout when the prior fetch cycle completed and
+			// the cached tag/release-asset data matches the remote version. A
+			// cached Version that is ahead of newest_tag (e.g. the tag push
+			// raced the fetch) must not stay frozen until the timeout lapses.
+			if ( $this->is_fetch_complete( $slug )
+				&& ! $this->cached_remote_version_is_behind( $slug, (string) $remote_headers['Version'] )
+			) {
 				if ( ! $this->is_cache_timeout_valid( $timeout ) ) {
 					$table->set_repo_timeout( $slug, strtotime( '+6 hours' ) );
 				}
@@ -408,6 +413,56 @@ trait GU_Trait {
 		}
 
 		return $return;
+	}
+
+	/**
+	 * Whether cached tag or release-asset data lags behind the remote Version.
+	 *
+	 * @param string $slug           Repository slug.
+	 * @param string $remote_version Remote Version header value.
+	 *
+	 * @return bool
+	 */
+	final protected function cached_remote_version_is_behind( string $slug, string $remote_version ): bool {
+		$remote_version = ltrim( $remote_version, 'v' );
+		if ( '' === $remote_version ) {
+			return false;
+		}
+
+		$cache      = $this->get_repo_cache( $slug, false, [ 'tags', 'newest_tag', 'release_assets' ] );
+		$cache      = is_array( $cache ) ? $cache : [];
+		$tags       = $cache['tags'] ?? null;
+		$newest_tag = ltrim( (string) ( $cache['newest_tag'] ?? '' ), 'v' );
+		if ( is_array( $tags ) && ! empty( $tags ) && '' !== $newest_tag
+			&& version_compare( $newest_tag, $remote_version, '<' )
+		) {
+			return true;
+		}
+
+		$release_assets = $cache['release_assets'] ?? null;
+		if ( ! is_array( $release_assets ) ) {
+			return false;
+		}
+
+		$versions = array_merge(
+			array_keys( (array) ( $release_assets['assets'] ?? [] ) ),
+			array_keys( (array) ( $release_assets['dev_assets'] ?? [] ) )
+		);
+		$versions = array_filter(
+			array_map( static fn( $version ) => ltrim( (string) $version, 'v' ), $versions ),
+			static fn( $version ) => '' !== $version
+		);
+		if ( empty( $versions ) ) {
+			return false;
+		}
+
+		foreach ( $versions as $version ) {
+			if ( version_compare( $version, $remote_version, '>=' ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**

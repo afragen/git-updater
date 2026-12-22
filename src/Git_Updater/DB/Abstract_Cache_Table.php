@@ -432,9 +432,14 @@ abstract class Abstract_Cache_Table {
 
 		$clear = [];
 		foreach ( static::$allowed_columns as $column ) {
-			if ( 'current_branch' !== $column ) {
-				$clear[] = "`{$column}` = NULL";
+			if ( 'current_branch' === $column ) {
+				continue;
 			}
+			// timeout/error_timeout are NOT NULL DEFAULT 0 in the schema; writing
+			// NULL aborts the whole UPDATE under strict SQL mode.
+			$clear[] = in_array( $column, [ 'timeout', 'error_timeout' ], true )
+				? "`{$column}` = 0"
+				: "`{$column}` = NULL";
 		}
 		$set = implode( ', ', $clear );
 
@@ -484,9 +489,14 @@ abstract class Abstract_Cache_Table {
 
 		$clear = [];
 		foreach ( static::$allowed_columns as $column ) {
-			if ( 'current_branch' !== $column ) {
-				$clear[] = "`{$column}` = NULL";
+			if ( 'current_branch' === $column ) {
+				continue;
 			}
+			// timeout/error_timeout are NOT NULL DEFAULT 0 in the schema; writing
+			// NULL aborts the whole UPDATE under strict SQL mode.
+			$clear[] = in_array( $column, [ 'timeout', 'error_timeout' ], true )
+				? "`{$column}` = 0"
+				: "`{$column}` = NULL";
 		}
 		$set = implode( ', ', $clear );
 

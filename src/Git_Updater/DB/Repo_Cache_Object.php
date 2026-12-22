@@ -303,9 +303,14 @@ final class Repo_Cache_Object {
 		$key = self::PREFIX . ':gen:' . $slug;
 		$inc = wp_cache_incr( $key, 1, self::CACHE_GROUP );
 		if ( false === $inc ) {
-			// No generation key yet (nothing cached, or it expired/was flushed).
-			// Seed to 2 so any reader that seeded 1 earlier is invalidated.
-			wp_cache_add( $key, 2, self::CACHE_GROUP );
+			// No generation key yet (nothing cached, or it expired/was flushed),
+			// or the backend cannot increment. Always write a fresh value: an
+			// add() would silently fail when the key already exists and leave
+			// stale projections reachable. A high, time-based value avoids
+			// colliding with any generation number used before the key lapsed.
+			$current = (int) wp_cache_get( $key, self::CACHE_GROUP );
+			$next    = max( $current + 1, time() );
+			wp_cache_set( $key, $next, self::CACHE_GROUP );
 		}
 	}
 

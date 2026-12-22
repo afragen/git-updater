@@ -195,6 +195,97 @@ class Test_Branch_SetRollbackTransient extends GU_Test_Case {
 }
 
 // ---------------------------------------------------------------------------
+// Test_Branch_SetRollbackTransient_Branch_Refresh
+// ---------------------------------------------------------------------------
+
+class Test_Branch_SetRollbackTransient_Branch_Refresh extends GU_Test_Case {
+
+	private Branch $branch;
+	private string $slug = 'test-branch-refresh-repo';
+
+	public function set_up(): void {
+		parent::set_up();
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		new Base();
+		\Fragen\Git_Updater\DB\Repo_Cache_Table::instance()->install_table();
+		Branch::reset_refreshed_branches();
+		$this->branch = new Branch();
+
+		add_filter(
+			'pre_http_request',
+			static fn() => new WP_Error( 'http_request_failed', 'stubbed off' )
+		);
+		add_filter(
+			'gu_post_construct_download_link',
+			static fn() => 'https://example.com/test.zip'
+		);
+	}
+
+	public function tear_down(): void {
+		unset( $_GET['rollback'] );
+		remove_all_filters( 'pre_http_request' );
+		remove_all_filters( 'gu_post_construct_download_link' );
+		remove_all_actions( 'get_remote_repo_meta' );
+		\Fragen\Git_Updater\DB\Repo_Cache_Table::instance()->delete_repo( $this->slug );
+		Branch::reset_refreshed_branches();
+		parent::tear_down();
+	}
+
+	private function make_repo(): stdClass {
+		return branch_make_repo_obj( [ 'slug' => $this->slug ] );
+	}
+
+	private function seed_cache(): void {
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->add_entry( $this->slug, 'tags', [ '1.0.0' ], strtotime( '+12 hours' ) );
+		$table->add_entry( $this->slug, 'newest_tag', '1.0.0' );
+	}
+
+	public function test_branch_rollback_refreshes_repo_cache(): void {
+		$this->seed_cache();
+		$_GET['rollback'] = 'main';
+
+		$this->branch->set_rollback_transient( 'plugin', $this->make_repo() );
+
+		$this->assertNull(
+			\Fragen\Git_Updater\DB\Repo_Cache_Table::instance()->get_repo( $this->slug, 'tags' )
+		);
+	}
+
+	public function test_tag_rollback_does_not_refresh_repo_cache(): void {
+		$this->seed_cache();
+		$_GET['rollback'] = '1.0.0';
+
+		$this->branch->set_rollback_transient( 'plugin', $this->make_repo() );
+
+		$this->assertSame(
+			[ '1.0.0' ],
+			\Fragen\Git_Updater\DB\Repo_Cache_Table::instance()->get_repo( $this->slug, 'tags' )
+		);
+	}
+
+	public function test_branch_refresh_runs_once_per_request(): void {
+		$this->seed_cache();
+		$_GET['rollback'] = 'main';
+		$count            = 0;
+		add_action(
+			'get_remote_repo_meta',
+			function () use ( &$count ) {
+				++$count;
+			},
+			10,
+			2
+		);
+		$repo = $this->make_repo();
+
+		$this->branch->set_rollback_transient( 'plugin', $repo );
+		$this->branch->set_rollback_transient( 'plugin', $repo );
+
+		$this->assertSame( 1, $count );
+	}
+}
+
+// ---------------------------------------------------------------------------
 // Test_Branch_SetBranchOnSwitch
 // ---------------------------------------------------------------------------
 

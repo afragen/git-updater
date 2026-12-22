@@ -149,7 +149,8 @@ class Test_REST_API_Nocache_Headers extends WP_UnitTestCase {
 			'reset-branch'     => [ '/git-updater/v1/reset-branch', true ],
 			'flush-repo-cache' => [ '/git-updater/v1/flush-repo-cache', true ],
 			'update-api-additions' => [ '/git-updater/v1/update-api-additions', true ],
-			'deprecated-update' => [ '/github-updater/v1/update', false ],
+			'update'           => [ '/git-updater/v1/update', true ],
+			'deprecated-update' => [ '/github-updater/v1/update', true ],
 		];
 	}
 

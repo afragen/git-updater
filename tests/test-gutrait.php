@@ -723,6 +723,52 @@ class Test_GUTrait_Cache extends WP_UnitTestCase {
 		$this->assertGreaterThan( time(), $cache['timeout'] );
 	}
 
+	public function test_maybe_extend_repo_cache_returns_false_when_newest_tag_lags_version(): void {
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->add_entry( 'test-plugin', 'repo_headers', [ 'Version' => '1.2.4' ], strtotime( '-1 hour' ) );
+		$table->add_entry( 'test-plugin', 'ran', [ 'contents', 'assets', 'readme', 'changes', 'tags', 'branches', 'meta' ] );
+		$table->add_entry( 'test-plugin', 'tags', [ '1.2.3', '1.2.2' ] );
+		$table->add_entry( 'test-plugin', 'newest_tag', '1.2.3' );
+
+		$result = $this->api->maybe_extend_repo_cache( [ 'Version' => '1.2.4' ], $this->type, '1.2.4' );
+
+		$this->assertFalse( $result );
+	}
+
+	public function test_maybe_extend_repo_cache_extends_when_newest_tag_matches_version(): void {
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->add_entry( 'test-plugin', 'repo_headers', [ 'Version' => '1.2.4' ], strtotime( '-1 hour' ) );
+		$table->add_entry( 'test-plugin', 'ran', [ 'contents', 'assets', 'readme', 'changes', 'tags', 'branches', 'meta' ] );
+		$table->add_entry( 'test-plugin', 'tags', [ '1.2.4', '1.2.3' ] );
+		$table->add_entry( 'test-plugin', 'newest_tag', '1.2.4' );
+
+		$result = $this->api->maybe_extend_repo_cache( [ 'Version' => '1.2.4' ], $this->type, '1.2.4' );
+
+		$this->assertTrue( $result );
+	}
+
+	public function test_maybe_extend_repo_cache_returns_false_when_release_asset_lags_version(): void {
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->add_entry( 'test-plugin', 'repo_headers', [ 'Version' => '1.2.4' ], strtotime( '-1 hour' ) );
+		$table->add_entry( 'test-plugin', 'ran', [ 'contents', 'assets', 'readme', 'changes', 'tags', 'branches', 'meta' ] );
+		$table->add_entry( 'test-plugin', 'release_assets', [ 'assets' => [ '1.2.3' => 'url' ], 'dev_assets' => [] ] );
+
+		$result = $this->api->maybe_extend_repo_cache( [ 'Version' => '1.2.4' ], $this->type, '1.2.4' );
+
+		$this->assertFalse( $result );
+	}
+
+	public function test_maybe_extend_repo_cache_extends_when_release_asset_matches_version(): void {
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->add_entry( 'test-plugin', 'repo_headers', [ 'Version' => '1.2.4' ], strtotime( '-1 hour' ) );
+		$table->add_entry( 'test-plugin', 'ran', [ 'contents', 'assets', 'readme', 'changes', 'tags', 'branches', 'meta' ] );
+		$table->add_entry( 'test-plugin', 'release_assets', [ 'assets' => [ '1.2.4' => 'url' ], 'dev_assets' => [] ] );
+
+		$result = $this->api->maybe_extend_repo_cache( [ 'Version' => '1.2.4' ], $this->type, '1.2.4' );
+
+		$this->assertTrue( $result );
+	}
+
 	public function test_maybe_extend_repo_cache_returns_false_when_versions_differ(): void {
 		\Fragen\Git_Updater\DB\Repo_Cache_Table::instance()->add_entry(
 			'test-plugin',
