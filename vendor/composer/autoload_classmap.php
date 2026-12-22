@@ -7,7 +7,13 @@ $baseDir = dirname($vendorDir);
 
 return array(
     'Composer\\InstalledVersions' => $vendorDir . '/composer/InstalledVersions.php',
+    'Fragen\\Git_Updater\\Vendor\\Fragen\\WP_Readme_Parser\\Adapters\\NativeHtmlSanitizerAdapter' => $baseDir . '/vendor-prefixed/afragen/wp-readme-parser/src/Adapters/NativeHtmlSanitizerAdapter.php',
+    'Fragen\\Git_Updater\\Vendor\\Fragen\\WP_Readme_Parser\\Adapters\\ParsedownAdapter' => $baseDir . '/vendor-prefixed/afragen/wp-readme-parser/src/Adapters/ParsedownAdapter.php',
+    'Fragen\\Git_Updater\\Vendor\\Fragen\\WP_Readme_Parser\\Contracts\\HtmlSanitizerInterface' => $baseDir . '/vendor-prefixed/afragen/wp-readme-parser/src/Contracts/HtmlSanitizerInterface.php',
+    'Fragen\\Git_Updater\\Vendor\\Fragen\\WP_Readme_Parser\\Contracts\\MarkdownConverterInterface' => $baseDir . '/vendor-prefixed/afragen/wp-readme-parser/src/Contracts/MarkdownConverterInterface.php',
+    'Fragen\\Git_Updater\\Vendor\\Fragen\\WP_Readme_Parser\\Parser' => $baseDir . '/vendor-prefixed/afragen/wp-readme-parser/src/Parser.php',
     'Fragen\\Singleton' => $vendorDir . '/afragen/singleton/Singleton.php',
+    'Fragen_Git_Updater_Parsedown' => $baseDir . '/vendor-prefixed/erusev/parsedown/Fragen/Git_Updater/Vendor/Parsedown.php',
     'PHPCSUtils\\AbstractSniffs\\AbstractArrayDeclarationSniff' => $vendorDir . '/phpcsstandards/phpcsutils/PHPCSUtils/AbstractSniffs/AbstractArrayDeclarationSniff.php',
     'PHPCSUtils\\BackCompat\\BCFile' => $vendorDir . '/phpcsstandards/phpcsutils/PHPCSUtils/BackCompat/BCFile.php',
     'PHPCSUtils\\BackCompat\\BCTokens' => $vendorDir . '/phpcsstandards/phpcsutils/PHPCSUtils/BackCompat/BCTokens.php',

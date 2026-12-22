@@ -51,7 +51,33 @@
 			"phpstan/phpstan/bootstrap.php",
 			"phpunit/phpunit/src/Framework/Assert/Functions.php",
 			"yoast/phpunit-polyfills/phpunitpolyfills-autoload.php"
-		]
+		],
+		"strauss": {
+			"target_directory": "vendor-prefixed",
+			"namespace_prefix": "Fragen\\Git_Updater\\Vendor\\",
+			"classmap_prefix": "Fragen_Git_Updater_",
+			"constant_prefix": "FRAGEN_GIT_UPDATER_",
+			"packages": [
+				"erusev/parsedown",
+				"afragen/wp-readme-parser"
+			],
+			"update_call_sites": false,
+			"delete_vendor_packages": true,
+			"include_modified_date": false,
+			"include_author": false,
+			"exclude_from_copy": {
+				"file_patterns": [
+					"~/tests/~",
+					"~/\\.github/~",
+					"~/\\.php-cs-fixer\\.dist\\.php$~",
+					"~/(CLAUDE|CHANGELOG)\\.md$~",
+					"~/phpunit9?\\.xml$~",
+					"~/phpstan\\.neon$~",
+					"~/\\.gitignore$~"
+				]
+			},
+			"classmap_output": false
+		}
 	},
 	"config": {
 		"platform": {
@@ -65,9 +91,26 @@
 	"autoload": {
 		"psr-4": {
 			"Fragen\\Git_Updater\\": "src/Git_Updater/"
-		}
+		},
+		"classmap": [
+			"vendor-prefixed/"
+		]
 	},
 	"scripts": {
+		"strauss-download": [
+			"sh -c 'test -f ./bin/strauss.phar || curl -o bin/strauss.phar -fL https://github.com/BrianHenryIE/strauss/releases/download/0.32.0/strauss.phar'"
+		],
+		"prefix-namespaces": [
+			"@strauss-download",
+			"@php bin/strauss.phar",
+			"@composer dump-autoload"
+		],
+		"post-install-cmd": [
+			"@prefix-namespaces"
+		],
+		"post-update-cmd": [
+			"@prefix-namespaces"
+		],
 		"lint": "@php ./vendor/bin/phpcs .",
 		"format": "@php ./vendor/bin/phpcbf .",
 		"wp-env-start": "npm run env:start",

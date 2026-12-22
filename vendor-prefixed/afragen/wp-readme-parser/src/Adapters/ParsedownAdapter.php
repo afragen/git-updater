@@ -9,10 +9,10 @@ declare(strict_types=1);
  * @link      https://github.com/afragen/wp-readme-parser
  */
 
-namespace Fragen\WP_Readme_Parser\Adapters;
+namespace Fragen\Git_Updater\Vendor\Fragen\WP_Readme_Parser\Adapters;
 
-use Fragen\WP_Readme_Parser\Contracts\MarkdownConverterInterface;
-use Parsedown;
+use Fragen\Git_Updater\Vendor\Fragen\WP_Readme_Parser\Contracts\MarkdownConverterInterface;
+use Fragen_Git_Updater_Parsedown as Parsedown;
 
 /**
  * Wraps erusev/parsedown to satisfy MarkdownConverterInterface.
