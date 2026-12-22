@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-11T05:42:19+00:00\n"
-"Project-Id-Version: Git Updater 15.0.1.1\n"
+"POT-Creation-Date: 2026-12-22T19:51:52+00:00\n"
+"Project-Id-Version: Git Updater 15.0.2.1\n"
 "Report-Msgid-Bugs-To: https://github.com/afragen/git-updater/issues\n"
 "X-Domain: git-updater\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -219,50 +219,50 @@ msgstr ""
 msgid "Add-Ons"
 msgstr ""
 
-#: src/Git_Updater/API/GitHub_API.php:553
+#: src/Git_Updater/API/GitHub_API.php:557
 msgid "GitHub Token"
 msgstr ""
 
-#: src/Git_Updater/API/GitHub_API.php:584
-#: src/Git_Updater/API/GitHub_API.php:668
+#: src/Git_Updater/API/GitHub_API.php:588
+#: src/Git_Updater/API/GitHub_API.php:672
 msgid "GitHub Access Token"
 msgstr ""
 
-#: src/Git_Updater/API/GitHub_API.php:593
+#: src/Git_Updater/API/GitHub_API.php:597
 msgid "GitHub OAuth"
 msgstr ""
 
-#: src/Git_Updater/API/GitHub_API.php:602
+#: src/Git_Updater/API/GitHub_API.php:606
 #: src/Git_Updater/OAuth/OAuth_Connect.php:151
 msgid "Remove Token"
 msgstr ""
 
-#: src/Git_Updater/API/GitHub_API.php:615
+#: src/Git_Updater/API/GitHub_API.php:619
 msgid "GitHub Private Settings"
 msgstr ""
 
-#: src/Git_Updater/API/GitHub_API.php:644
+#: src/Git_Updater/API/GitHub_API.php:648
 msgid "Enter your GitHub Access Token. Leave empty for public repositories."
 msgstr ""
 
-#: src/Git_Updater/API/GitHub_API.php:653
+#: src/Git_Updater/API/GitHub_API.php:657
 msgid "Click the \"Connect GitHub\" button for an OAuth connection or enter your GitHub Access Token to avoid API access limits."
 msgstr ""
 
-#: src/Git_Updater/API/GitHub_API.php:654
+#: src/Git_Updater/API/GitHub_API.php:658
 msgid "Access tokens are stored in this site's options table. Database backups contain them in cleartext — handle backup files accordingly."
 msgstr ""
 
-#: src/Git_Updater/API/GitHub_API.php:684
+#: src/Git_Updater/API/GitHub_API.php:688
 msgid "GitHub"
 msgstr ""
 
-#: src/Git_Updater/API/GitHub_API.php:700
+#: src/Git_Updater/API/GitHub_API.php:704
 msgid "Enter GitHub Access Token for private GitHub repositories."
 msgstr ""
 
 #. translators: %s: hostname of the install source.
-#: src/Git_Updater/API/GitHub_API.php:736
+#: src/Git_Updater/API/GitHub_API.php:740
 #: src/Git_Updater/Install.php:293
 #, php-format
 msgid "The install source %s is not an allowed host."
@@ -291,30 +291,30 @@ msgid "Git Updater is missing required composer dependencies. %1$sLearn more.%2$
 msgstr ""
 
 #. translators: 1: branch name, 2: jQuery dropdown, 3: closing tag
-#: src/Git_Updater/Branch.php:298
-#: src/Git_Updater/Branch.php:390
+#: src/Git_Updater/Branch.php:355
+#: src/Git_Updater/Branch.php:447
 #, php-format
 msgid "Current branch is `%1$s`, try %2$sanother version%3$s"
 msgstr ""
 
-#: src/Git_Updater/Branch.php:306
+#: src/Git_Updater/Branch.php:363
 msgid "Choose a Version"
 msgstr ""
 
-#: src/Git_Updater/Branch.php:339
-#: src/Git_Updater/Branch.php:468
+#: src/Git_Updater/Branch.php:396
+#: src/Git_Updater/Branch.php:525
 msgid "No previous tags to rollback to."
 msgstr ""
 
-#: src/Git_Updater/Branch.php:343
+#: src/Git_Updater/Branch.php:400
 msgid "Install"
 msgstr ""
 
-#: src/Git_Updater/Branch.php:419
+#: src/Git_Updater/Branch.php:476
 msgid "Switch to branch "
 msgstr ""
 
-#: src/Git_Updater/Branch.php:460
+#: src/Git_Updater/Branch.php:517
 msgid "Switch to release "
 msgstr ""
 
@@ -757,6 +757,6 @@ msgstr ""
 msgid "%1$sAutomatic update is unavailable for this theme.%2$s"
 msgstr ""
 
-#: src/Git_Updater/Traits/GU_Trait.php:1145
+#: src/Git_Updater/Traits/GU_Trait.php:1200
 msgid "There may be a problem with WP-Cron. A Git Updater WP-Cron event is overdue."
 msgstr ""
