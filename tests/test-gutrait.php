@@ -648,6 +648,20 @@ class Test_GUTrait_Cache extends WP_UnitTestCase {
 		$this->assertLessThan( time() + ( 2 * HOUR_IN_SECONDS ), $cache['timeout'] );
 	}
 
+	public function test_set_repo_cache_timeout_uses_fallback_when_newest_tag_lags_version(): void {
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$table->add_entry( 'test-plugin', 'repo_headers', [ 'Version' => '1.2.4' ], strtotime( '-1 hour' ) );
+		$table->add_entry( 'test-plugin', 'ran', [ 'contents', 'assets', 'readme', 'changes', 'tags', 'branches', 'meta' ] );
+		$table->add_entry( 'test-plugin', 'tags', [ '1.2.3', '1.2.2' ] );
+		$table->add_entry( 'test-plugin', 'newest_tag', '1.2.3' );
+
+		$this->api->set_repo_cache_timeout( 'test-plugin' );
+
+		$cache = $this->api->get_repo_cache( 'test-plugin' );
+		$this->assertGreaterThan( time(), $cache['timeout'] );
+		$this->assertLessThan( time() + ( 2 * HOUR_IN_SECONDS ), $cache['timeout'] );
+	}
+
 	public function test_set_repo_cache_timeout_refreshes_expired_timeout_when_ran_complete(): void {
 		\Fragen\Git_Updater\DB\Repo_Cache_Table::instance()->add_entry(
 			'test-plugin',
@@ -721,6 +735,20 @@ class Test_GUTrait_Cache extends WP_UnitTestCase {
 
 		$cache = $this->api->get_repo_cache( 'test-plugin' );
 		$this->assertGreaterThan( time(), $cache['timeout'] );
+	}
+
+	public function test_maybe_extend_repo_cache_keeps_valid_cache_when_newest_tag_lags_version(): void {
+		$table = \Fragen\Git_Updater\DB\Repo_Cache_Table::instance();
+		$timeout = strtotime( '+1 hour' );
+		$table->add_entry( 'test-plugin', 'repo_headers', [ 'Version' => '1.2.4' ], $timeout );
+		$table->add_entry( 'test-plugin', 'ran', [ 'contents', 'assets', 'readme', 'changes', 'tags', 'branches', 'meta' ] );
+		$table->add_entry( 'test-plugin', 'tags', [ '1.2.3', '1.2.2' ] );
+		$table->add_entry( 'test-plugin', 'newest_tag', '1.2.3' );
+
+		$result = $this->api->maybe_extend_repo_cache( [ 'Version' => '1.2.4' ], $this->type, '1.2.4' );
+
+		$this->assertTrue( $result );
+		$this->assertSame( $timeout, (int) $table->get_repo( 'test-plugin', 'timeout' ) );
 	}
 
 	public function test_maybe_extend_repo_cache_returns_false_when_newest_tag_lags_version(): void {

@@ -318,7 +318,17 @@ trait GU_Trait {
 			return;
 		}
 
-		$ran   = $table->get_repo( $slug, 'ran' );
+		$ran     = $table->get_repo( $slug, 'ran' );
+		$headers = $table->get_repo( $slug, 'repo_headers' );
+		$version = is_array( $headers ) ? (string) ( $headers['Version'] ?? '' ) : '';
+		if ( '' !== $version && $this->cached_remote_version_is_behind( $slug, $version ) ) {
+			// Tags or release assets still lag the remote Version; retry sooner
+			// instead of extending the full default window on an inconsistent cache.
+			$fallback_hours = (int) apply_filters( 'gu_repo_cache_timeout_fallback', 1, $slug );
+			$table->set_repo_timeout( $slug, strtotime( "+{$fallback_hours} hours" ) );
+			return;
+		}
+
 		$hours = $this->get_class_vars( 'API\\API', 'hours' );
 		$table->set_repo_timeout(
 			$slug,
@@ -378,12 +388,15 @@ trait GU_Trait {
 		$timeout = (int) ( $table->get_repo( $slug, 'timeout' ) ?? 0 );
 
 		if ( version_compare( $remote_headers['Version'], $old_version, '==' ) ) {
-			// Only extend the timeout when the prior fetch cycle completed and
-			// the cached tag/release-asset data matches the remote version. A
-			// cached Version that is ahead of newest_tag (e.g. the tag push
-			// raced the fetch) must not stay frozen until the timeout lapses.
+			// Only extend the timeout when the prior fetch cycle completed. When
+			// the timeout has expired, also verify the cached tag/release-asset data
+			// matches the remote Version: a cached Version ahead of newest_tag
+			// (e.g. the tag push raced the fetch) must trigger a refresh cycle
+			// instead of extending. While the timeout is still valid, keep the
+			// short-circuit so normal page loads don't refetch API data.
 			if ( $this->is_fetch_complete( $slug )
-				&& ! $this->cached_remote_version_is_behind( $slug, (string) $remote_headers['Version'] )
+				&& ( $this->is_cache_timeout_valid( $timeout )
+					|| ! $this->cached_remote_version_is_behind( $slug, (string) $remote_headers['Version'] ) )
 			) {
 				if ( ! $this->is_cache_timeout_valid( $timeout ) ) {
 					$table->set_repo_timeout( $slug, strtotime( '+6 hours' ) );
