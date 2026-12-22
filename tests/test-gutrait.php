@@ -2357,11 +2357,27 @@ class Test_GUTrait_Repo_Slugs extends WP_UnitTestCase {
 		$this->api        = new GitHub_API( $this->type );
 		$this->plugin_obj = Singleton::get_instance( 'Fragen\Git_Updater\Plugin', $this->api );
 		$this->theme_obj  = Singleton::get_instance( 'Fragen\Git_Updater\Theme', $this->api );
+
+		add_filter(
+			'wp_die_ajax_handler',
+			static function (): callable {
+				return static function ( $msg, $title, $args ): void {
+					throw new WPDieException( (string) $msg, (int) ( $args['response'] ?? 200 ) );
+				};
+			}
+		);
 	}
 
 	public function tear_down(): void {
 		remove_all_filters( 'wp_doing_ajax' );
-		unset( $_POST['action'], $_POST['git_updater_repo'], $_REQUEST['_ajax_nonce'] );
+		remove_all_filters( 'wp_die_ajax_handler' );
+		unset(
+			$_POST['action'],
+			$_POST['git_updater_repo'],
+			$_POST['_cs_nonce'],
+			$_REQUEST['_ajax_nonce'],
+			$_REQUEST['_wpnonce']
+		);
 		parent::tear_down();
 	}
 
@@ -2519,6 +2535,52 @@ class Test_GUTrait_Repo_Slugs extends WP_UnitTestCase {
 		}
 
 		$this->assertSame( [ 'slug' => 'test-gu-plugin' ], $result );
+	}
+
+	public function test_get_repo_slugs_ajax_foreign_install_action_is_ignored(): void {
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		unset( $_REQUEST['_ajax_nonce'], $_REQUEST['_wpnonce'], $_POST['git_updater_repo'] );
+		$_POST['action']    = 'cs_extensions_install';
+		$_POST['_cs_nonce'] = 'foreign-nonce';
+
+		$result = $this->invoke_get_repo_slugs( 'cornerstone-mcp', $this->plugin_obj );
+		$this->assertSame( [], $result );
+	}
+
+	public function test_get_repo_slugs_ajax_update_action_without_nonce_matches_config(): void {
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		unset( $_REQUEST['_ajax_nonce'], $_REQUEST['_wpnonce'], $_POST['git_updater_repo'] );
+		$_POST['action'] = 'git-updater-update';
+
+		$ref      = new ReflectionProperty( get_class( $this->plugin_obj ), 'config' );
+		PHP_VERSION_ID < 80100 && $ref->setAccessible( true );
+		$original = $ref->getValue( $this->plugin_obj );
+		$ref->setValue(
+			$this->plugin_obj,
+			[
+				'test-gu-plugin' => (object) [
+					'slug' => 'test-gu-plugin',
+					'file' => 'test-gu-plugin/test-gu-plugin.php',
+				],
+			]
+		);
+		try {
+			$result = $this->invoke_get_repo_slugs( 'test-gu-plugin', $this->plugin_obj );
+		} finally {
+			$ref->setValue( $this->plugin_obj, $original );
+		}
+
+		$this->assertSame( [ 'slug' => 'test-gu-plugin' ], $result );
+	}
+
+	public function test_get_repo_slugs_ajax_install_accepts_wpnonce_fallback(): void {
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		unset( $_REQUEST['_ajax_nonce'], $_POST['git_updater_repo'] );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'updates' );
+		$_POST['action']      = 'install-plugin';
+
+		$result = $this->invoke_get_repo_slugs( 'foreign-plugin', $this->plugin_obj );
+		$this->assertSame( [ 'slug' => 'foreign-plugin' ], $result );
 	}
 
 	// -------------------------------------------------------------------------

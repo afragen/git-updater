@@ -923,6 +923,25 @@ trait GU_Trait {
 	}
 
 	/**
+	 * Check whether the current request carries WordPress's core `updates` nonce.
+	 *
+	 * Uses wp_verify_nonce() instead of check_ajax_referer() so third-party AJAX
+	 * installers with their own nonce are not terminated with a 403 `-1`.
+	 *
+	 * @return bool
+	 */
+	final protected function has_valid_updates_nonce(): bool {
+		$nonce = '';
+		if ( isset( $_REQUEST['_ajax_nonce'] ) ) {
+			$nonce = sanitize_key( wp_unslash( $_REQUEST['_ajax_nonce'] ) );
+		} elseif ( isset( $_REQUEST['_wpnonce'] ) ) {
+			$nonce = sanitize_key( wp_unslash( $_REQUEST['_wpnonce'] ) );
+		}
+
+		return (bool) wp_verify_nonce( $nonce, 'updates' );
+	}
+
+	/**
 	 * Set array with normal repo names.
 	 * Fix name even if installed without renaming originally, eg <repo>-master
 	 *
@@ -935,12 +954,17 @@ trait GU_Trait {
 		$arr = [];
 
 		// For AJAX install, not from Install tab, slug is correct. Refer to Add-Ons.
-		if ( ! isset( $_POST['git_updater_repo'] ) && isset( $_POST['action'] ) && wp_doing_ajax() ) {
-			check_ajax_referer( 'updates' );
-			if ( str_contains( sanitize_key( wp_unslash( $_POST['action'] ) ), 'install' ) ) {
-				$arr['slug'] = $slug;
-			}
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce gates the AJAX hint below.
+		$action = isset( $_POST['action'] ) ? sanitize_key( wp_unslash( $_POST['action'] ) ) : '';
+		if ( '' !== $action
+			&& ! isset( $_POST['git_updater_repo'] )
+			&& wp_doing_ajax()
+			&& str_contains( $action, 'install' )
+			&& $this->has_valid_updates_nonce()
+		) {
+			$arr['slug'] = $slug;
 		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 		if ( null === $upgrader_object ) {
 			$upgrader_object = $this;

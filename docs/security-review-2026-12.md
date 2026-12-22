@@ -559,7 +559,7 @@ All routes are `permission_callback => __return_true` (21 registrations); author
 | Lite Clients save | `Lite_Clients.php:172` | cap + nonce |
 | Remote Management key reset | `Remote_Management.php:224` | POST + cap + nonce |
 | Install (remote install) | `Install.php:161` | cap (`install_plugins`/`install_themes`) + nonce |
-| Upgrader AJAX source selection | `Base.php:501` | core cap + `check_ajax_referer('updates')` |
+| Upgrader AJAX source selection | `Base.php:501`, `GU_Trait.php:934` | core cap + non-fatal `updates` nonce gate for the AJAX slug hint |
 
 ## 8. Appendix B — Outbound HTTP call sites (SSRF surface)
 

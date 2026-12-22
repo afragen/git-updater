@@ -515,12 +515,13 @@ class Base {
 			if ( isset( $hook_extra['plugin'] ) ) {
 				$slug       = dirname( $hook_extra['plugin'] );
 				$new_source = trailingslashit( $remote_source ) . $slug;
-			} elseif ( wp_doing_ajax() ) {
-				check_ajax_referer( 'updates' );
+			} elseif ( wp_doing_ajax() && $this->has_valid_updates_nonce() ) {
+				// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified in has_valid_updates_nonce().
 				if ( isset( $_POST['slug'] ) ) {
 					$slug       = sanitize_key( wp_unslash( $_POST['slug'] ) );
 					$new_source = trailingslashit( $remote_source ) . $slug;
 				}
+				// phpcs:enable WordPress.Security.NonceVerification.Missing
 			}
 		}
 
@@ -532,12 +533,13 @@ class Base {
 			if ( isset( $hook_extra['theme'] ) ) {
 				$slug       = $hook_extra['theme'];
 				$new_source = trailingslashit( $remote_source ) . $slug;
-			} elseif ( wp_doing_ajax() ) {
-				check_ajax_referer( 'updates' );
+			} elseif ( wp_doing_ajax() && $this->has_valid_updates_nonce() ) {
+				// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified in has_valid_updates_nonce().
 				if ( isset( $_POST['slug'] ) ) {
 					$slug       = sanitize_key( wp_unslash( $_POST['slug'] ) );
 					$new_source = trailingslashit( $remote_source ) . $slug;
 				}
+				// phpcs:enable WordPress.Security.NonceVerification.Missing
 			}
 		}
 

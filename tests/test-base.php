@@ -738,6 +738,15 @@ class Test_Base_Upgrader_Source_Selection extends WP_UnitTestCase {
 		new Base();
 		$this->base = new Base();
 
+		add_filter(
+			'wp_die_ajax_handler',
+			static function (): callable {
+				return static function ( $msg, $title, $args ): void {
+					throw new WPDieException( (string) $msg, (int) ( $args['response'] ?? 200 ) );
+				};
+			}
+		);
+
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		WP_Filesystem();
 
@@ -750,9 +759,12 @@ class Test_Base_Upgrader_Source_Selection extends WP_UnitTestCase {
 			$_POST['git_updater_repo'],
 			$_POST['slug'],
 			$_POST['action'],
-			$_REQUEST['_ajax_nonce']
+			$_POST['_cs_nonce'],
+			$_REQUEST['_ajax_nonce'],
+			$_REQUEST['_wpnonce']
 		);
 		remove_all_filters( 'wp_doing_ajax' );
+		remove_all_filters( 'wp_die_ajax_handler' );
 		Base::$options = get_site_option( 'git_updater', [] );
 		parent::tear_down();
 	}
@@ -800,6 +812,31 @@ class Test_Base_Upgrader_Source_Selection extends WP_UnitTestCase {
 		add_filter( 'wp_doing_ajax', '__return_true' );
 		$_REQUEST['_ajax_nonce'] = wp_create_nonce( 'updates' );
 		$_POST['slug']           = 'non-gu-ajax-theme';
+
+		$upgrader = new Theme_Upgrader();
+		$result   = $this->base->upgrader_source_selection( '/tmp/source/', '/tmp/', $upgrader, [] );
+		$this->assertSame( '/tmp/source/', $result );
+	}
+
+	// Third-party AJAX installers use their own nonce; Git Updater must not wp_die(-1, 403).
+	public function test_plugin_ajax_foreign_nonce_returns_source_unchanged(): void {
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		unset( $_REQUEST['_ajax_nonce'], $_REQUEST['_wpnonce'] );
+		$_POST['action']    = 'cs_extensions_install';
+		$_POST['slug']      = 'cornerstone-mcp';
+		$_POST['_cs_nonce'] = 'foreign-nonce';
+
+		$upgrader = new Plugin_Upgrader();
+		$result   = $this->base->upgrader_source_selection( '/tmp/source/', '/tmp/', $upgrader, [] );
+		$this->assertSame( '/tmp/source/', $result );
+	}
+
+	public function test_theme_ajax_foreign_nonce_returns_source_unchanged(): void {
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		unset( $_REQUEST['_ajax_nonce'], $_REQUEST['_wpnonce'] );
+		$_POST['action']    = 'cs_extensions_install';
+		$_POST['slug']      = 'cornerstone-mcp';
+		$_POST['_cs_nonce'] = 'foreign-nonce';
 
 		$upgrader = new Theme_Upgrader();
 		$result   = $this->base->upgrader_source_selection( '/tmp/source/', '/tmp/', $upgrader, [] );
